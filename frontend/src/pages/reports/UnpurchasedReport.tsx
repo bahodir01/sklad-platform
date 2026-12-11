@@ -6,10 +6,12 @@ import { TablePagination } from "@/shared/ui/table-pagination";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { formatDate, formatQty } from "@/shared/lib/format";
+import { useT } from "@/shared/i18n/I18nContext";
 import { ExportButtons } from "./ExportButtons";
 
 /** §8.1.2 Недокупленное по уведомлениям (AP-6). Фильтр по датам + экспорт. */
 export function UnpurchasedReport() {
+  const { t } = useT();
   const [page, setPage] = useState(1);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -22,15 +24,15 @@ export function UnpurchasedReport() {
   const columns: Column<UnpurchasedReportRow>[] = [
     {
       key: "number",
-      header: "№ уведомления",
+      header: t("unpurchasedReport.col.number"),
       render: (r) => <span className="font-mono text-[12.5px]">{r.notification_number}</span>,
     },
-    { key: "date", header: "Дата", render: (r) => formatDate(r.notification_date) },
-    { key: "product", header: "Товар", render: (r) => r.product_name },
-    { key: "unit", header: "Ед.", render: (r) => r.unit_code },
-    { key: "req", header: "Заявлено", align: "right", render: (r) => formatQty(r.qty_requested) },
-    { key: "pur", header: "Приобретено", align: "right", render: (r) => formatQty(r.qty_purchased) },
-    { key: "rem", header: "Остаток", align: "right", render: (r) => formatQty(r.qty_remaining) },
+    { key: "date", header: t("unpurchasedReport.col.date"), render: (r) => formatDate(r.notification_date) },
+    { key: "product", header: t("unpurchasedReport.col.product"), render: (r) => r.product_name },
+    { key: "unit", header: t("unpurchasedReport.col.unit"), render: (r) => r.unit_code },
+    { key: "req", header: t("unpurchasedReport.col.requested"), align: "right", render: (r) => formatQty(r.qty_requested) },
+    { key: "pur", header: t("unpurchasedReport.col.purchased"), align: "right", render: (r) => formatQty(r.qty_purchased) },
+    { key: "rem", header: t("unpurchasedReport.col.remaining"), align: "right", render: (r) => formatQty(r.qty_remaining) },
   ];
 
   return (
@@ -39,7 +41,7 @@ export function UnpurchasedReport() {
         <div className="flex items-end gap-3">
           <div>
             <Label htmlFor="unp-from" className="text-muted-foreground">
-              Дата с
+              {t("unpurchasedReport.dateFrom")}
             </Label>
             <Input
               id="unp-from"
@@ -54,7 +56,7 @@ export function UnpurchasedReport() {
           </div>
           <div>
             <Label htmlFor="unp-to" className="text-muted-foreground">
-              Дата по
+              {t("unpurchasedReport.dateTo")}
             </Label>
             <Input
               id="unp-to"
@@ -73,14 +75,14 @@ export function UnpurchasedReport() {
 
       <div className="rounded-lg border">
         <DataTable
-          caption="Отчёт по недокупленному"
+          caption={t("unpurchasedReport.caption")}
           columns={columns}
           rows={data?.items ?? []}
           rowKey={(r) => `${r.notification_id}-${r.product_id}`}
           isLoading={query.isLoading}
           isError={query.isError}
           onRetry={() => query.refetch()}
-          emptyText="Недокупленных позиций нет — всё закрыто"
+          emptyText={t("unpurchasedReport.empty")}
         />
       </div>
 

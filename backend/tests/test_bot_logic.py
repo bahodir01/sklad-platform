@@ -376,7 +376,7 @@ async def test_submit_cash_expense_creates_and_debits_desk(session, expense_cate
         await CashService(s).create_income(
             author_id=c.ADMIN_ID,
             payload=MoneyIncomeCreate(
-                cash_desk_id=c.CASH_DESK_TEACHER, amount=Decimal("500000"), date=TODAY
+                amount=Decimal("500000"), date=TODAY
             ),
         )
 
@@ -390,13 +390,13 @@ async def test_submit_cash_expense_creates_and_debits_desk(session, expense_cate
             description="Хозтовары для кабинета (бот)",
             receipt_bytes=PNG,
         )
-    assert expense.cash_desk_id == c.CASH_DESK_TEACHER
+    assert expense.cash_desk_id == c.CASH_DESK
     assert expense.employee_id == c.TEACHER_ID
     assert expense.receipt_url
 
     from app.modules.cash.models import CashDesk
 
-    desk = await session.get(CashDesk, c.CASH_DESK_TEACHER)
+    desk = await session.get(CashDesk, c.CASH_DESK)
     await session.refresh(desk)
     assert desk.balance == Decimal("380000.00")
 
@@ -419,9 +419,37 @@ async def test_submit_cash_expense_insufficient_funds(session, expense_category)
 
     from app.modules.cash.models import CashDesk
 
-    desk = await session.get(CashDesk, c.CASH_DESK_TEACHER)
+    desk = await session.get(CashDesk, c.CASH_DESK)
     await session.refresh(desk)
     assert desk.balance == Decimal("0.00")
+
+
+# ══════════════════════ 5b. IT-поддержка (форвардинг в группу) ════════
+
+
+async def test_create_and_find_support_message(session):
+    group_message_id = 700_000_001
+    async with SessionLocal() as s:
+        record = await logic.create_support_message(
+            s,
+            user_id=c.TEACHER_ID,
+            message_text="Не работает принтер в 204 кабинете",
+            group_message_id=group_message_id,
+        )
+    assert record.id is not None
+    assert record.user_id == c.TEACHER_ID
+
+    async with SessionLocal() as s:
+        found = await logic.find_support_message_by_group_message_id(s, group_message_id)
+    assert found is not None
+    assert found.user_id == c.TEACHER_ID
+    assert found.message_text == "Не работает принтер в 204 кабинете"
+
+
+async def test_find_support_message_unknown_group_message_id_none(session):
+    async with SessionLocal() as s:
+        found = await logic.find_support_message_by_group_message_id(s, 700_999_999)
+    assert found is None
 
 
 # ══════════════════════ 6. Модуль импортируется (задача, п.3) ═════════

@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from "@/shared/ui/dialog";
 import { applyApiError } from "@/shared/lib/apply-api-error";
+import { useT } from "@/shared/i18n/I18nContext";
 import { ExpenseCategoryFormFields } from "./ExpenseCategoryFormFields";
 import {
   expenseCategoryFormSchema,
@@ -25,6 +26,7 @@ import {
 const EMPTY: ExpenseCategoryFormValues = { name: "", status: "active" };
 
 export function ExpenseCategoryCreateDialog() {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const mutation = useCreateExpenseCategory();
   const form = useForm<ExpenseCategoryFormValues>({
@@ -35,7 +37,7 @@ export function ExpenseCategoryCreateDialog() {
   const onSubmit = (values: ExpenseCategoryFormValues) => {
     mutation.mutate(toExpenseCategoryCreate(values), {
       onSuccess: () => {
-        toast.success("Вид расхода денег создан");
+        toast.success(t("expenseCategoryForm.created"));
         form.reset(EMPTY);
         setOpen(false);
       },
@@ -54,19 +56,19 @@ export function ExpenseCategoryCreateDialog() {
       <DialogTrigger asChild>
         <Button>
           <Plus />
-          Добавить вид
+          {t("expenseCategories.addBtn")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Новый вид расхода денег</DialogTitle>
-          <DialogDescription>Например: Аренда, Коммунальные услуги, Зарплата.</DialogDescription>
+          <DialogTitle>{t("expenseCategoryForm.createTitle")}</DialogTitle>
+          <DialogDescription>{t("expenseCategoryForm.createDesc")}</DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <ExpenseCategoryFormFields form={form} mode="create" />
           <DialogFooter>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? "Сохранение…" : "Создать"}
+              {mutation.isPending ? t("common.saving") : t("common.create")}
             </Button>
           </DialogFooter>
         </form>

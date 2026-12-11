@@ -15,6 +15,7 @@ from functools import lru_cache
 from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 
@@ -45,13 +46,29 @@ def html_to_pdf(html: str, *, base_url: str | None = None) -> bytes | None:
     return HTML(string=html, base_url=base_url).write_pdf()
 
 
-def build_org_context() -> dict[str, str]:
-    """Реквизиты организации для бланка — из настроек (в БД не хранятся)."""
+async def build_org_context(session: AsyncSession) -> dict[str, str]:
+    """Реквизиты бланка (шапка и подпись) — из print_settings, их правит админ
+    на экране «Реквизиты бланков». Строка одна и засеяна миграцией 0012."""
+    from app.modules.admin.models import PrintSettings  # noqa: PLC0415 — без цикла импортов
+
+    ps = await session.get(PrintSettings, 1)
     return {
-        "addressee_line1": settings.org_addressee_line1,
-        "addressee_line2": settings.org_addressee_line2,
-        "sender_line1": settings.org_sender_line1,
-        "sender_line2": settings.org_sender_line2,
-        "signer_position": settings.org_signer_position,
-        "signer_name": settings.org_signer_name,
+        "addressee_line1": ps.addressee_line1,
+        "addressee_line2": ps.addressee_line2,
+        "sender_line1": ps.sender_line1,
+        "sender_line2": ps.sender_line2,
+        "signer_position": ps.signer_position,
+        "signer_name": ps.signer_name,
+    }
+
+
+def with_notification_header(org: dict[str, str], notification: Any) -> dict[str, str]:
+    """Шапка «кому / от кого» у уведомления своя (миграция 0013) — она
+    перекрывает общие реквизиты; подпись остаётся из реквизитов."""
+    return {
+        **org,
+        "addressee_line1": notification.addressee_line1,
+        "addressee_line2": notification.addressee_line2,
+        "sender_line1": notification.sender_line1,
+        "sender_line2": notification.sender_line2,
     }

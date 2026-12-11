@@ -26,9 +26,11 @@ from app.modules.auth.tokens import close_redis, get_redis
 from app.modules.cash.router import router as cash_router
 from app.modules.catalog.router import router as catalog_router
 from app.modules.documents.router import router as documents_router
+from app.modules.group_notifier.router import router as group_notifier_router
 from app.modules.issuance.router import router as issuance_router
 from app.modules.reports.router import router as reports_router
 from app.modules.stock.router import router as stock_router
+from app.modules.support.router import router as support_router
 from app.modules.users.router import router as users_router
 
 
@@ -85,6 +87,12 @@ app.include_router(admin_router, prefix=settings.api_prefix)
 # М7 «Пользователи» (ОВ-12, часть CRUD+email): CRUD учётных записей + email
 # для будущих публичных форм. Публичные формы сами — вне текущего этапа.
 app.include_router(users_router, prefix=settings.api_prefix)
+# IT-поддержка бота (вне спека15): журнал обращений, только чтение —
+# обращение создаёт бот (app/bot/logic.py), не этот роутер.
+app.include_router(support_router, prefix=settings.api_prefix)
+# Рассылка в Telegram-группы: прокси экрана админ-панели к автономному
+# сервису notifier/ (без БД и без связи с ботом app/bot).
+app.include_router(group_notifier_router, prefix=settings.api_prefix)
 
 
 @app.get("/health", tags=["ops"], summary="Liveness-проба")

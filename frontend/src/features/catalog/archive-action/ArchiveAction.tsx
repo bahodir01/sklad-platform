@@ -16,6 +16,7 @@ import {
   AlertDialogTrigger,
 } from "@/shared/ui/alert-dialog";
 import { applyApiError } from "@/shared/lib/apply-api-error";
+import { useT } from "@/shared/i18n/I18nContext";
 import { archiveBody, isRowArchived } from "./archive-adapter";
 
 interface ArchiveActionProps {
@@ -31,6 +32,7 @@ interface ArchiveActionProps {
  * в самом хуке useUpdateCatalog (§7.3). Разархивация — тем же компонентом.
  */
 export function ArchiveAction({ entity, row, title }: ArchiveActionProps) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const archived = isRowArchived(entity, row);
   const mutation = useUpdateCatalog<{ id: number }, Record<string, unknown>>(entity);
@@ -41,7 +43,7 @@ export function ArchiveAction({ entity, row, title }: ArchiveActionProps) {
       {
         onSuccess: () => {
           setOpen(false);
-          toast.success(archived ? "Запись возвращена из архива" : "Запись перемещена в архив");
+          toast.success(archived ? t("archiveAction.restoredToast") : t("archiveAction.archivedToast"));
         },
         onError: (error) => applyApiError(error),
       },
@@ -51,24 +53,24 @@ export function ArchiveAction({ entity, row, title }: ArchiveActionProps) {
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={archived ? "Вернуть из архива" : "В архив"}>
+        <Button variant="ghost" size="sm" aria-label={archived ? t("archiveAction.restoreLabel") : t("archiveAction.archiveLabel")}>
           {archived ? <ArchiveRestore /> : <Archive />}
-          {archived ? "Из архива" : "В архив"}
+          {archived ? t("archiveAction.fromArchive") : t("archiveAction.archiveLabel")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {archived ? "Вернуть из архива?" : "Переместить в архив?"}
+            {archived ? t("archiveAction.restoreTitle") : t("archiveAction.archiveTitle")}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {archived
-              ? `Запись «${title}» снова станет активной.`
-              : `Запись «${title}» будет скрыта из активных. Удаления в системе нет — только архивация.`}
+              ? t("archiveAction.restoreDesc", { title })
+              : t("archiveAction.archiveDesc", { title })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={mutation.isPending}>Отмена</AlertDialogCancel>
+          <AlertDialogCancel disabled={mutation.isPending}>{t("common.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             onClick={(e) => {
               e.preventDefault();
@@ -76,7 +78,7 @@ export function ArchiveAction({ entity, row, title }: ArchiveActionProps) {
             }}
             disabled={mutation.isPending}
           >
-            {archived ? "Вернуть" : "В архив"}
+            {archived ? t("archiveAction.confirmRestore") : t("archiveAction.archiveLabel")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

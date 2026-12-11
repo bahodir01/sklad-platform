@@ -13,3 +13,9 @@ export type Integration = components["schemas"]["IntegrationRead"];
 
 /** PUT /admin/integrations/{kind} — новый секрет в открытом виде (входной параметр). */
 export type IntegrationUpdate = components["schemas"]["IntegrationUpdate"];
+
+/**
+ * PUT /admin/integrations/telegram/support-group — chat_id служебной группы
+ * для IT-поддержки бота (вне спека15, только для kind="telegram").
+ */
+export type TelegramSupportGroupUpdate = components["schemas"]["TelegramSupportGroupUpdate"];

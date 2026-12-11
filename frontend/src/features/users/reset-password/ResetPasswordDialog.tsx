@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { KeyRound } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -18,7 +18,8 @@ import {
   DialogTrigger,
 } from "@/shared/ui/dialog";
 import { applyApiError } from "@/shared/lib/apply-api-error";
-import { resetPasswordSchema, type ResetPasswordFormValues } from "./reset-password.schema";
+import { useT } from "@/shared/i18n/I18nContext";
+import { createResetPasswordSchema, type ResetPasswordFormValues } from "./reset-password.schema";
 
 const EMPTY: ResetPasswordFormValues = { password: "", confirm: "" };
 
@@ -29,8 +30,10 @@ const EMPTY: ResetPasswordFormValues = { password: "", confirm: "" };
  * контрактное поле, в теле запроса не участвует).
  */
 export function ResetPasswordDialog({ row }: { row: User }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const mutation = useResetPassword();
+  const resetPasswordSchema = useMemo(() => createResetPasswordSchema(t), [t]);
   const form = useForm<ResetPasswordFormValues>({
     resolver: zodResolver(resetPasswordSchema),
     defaultValues: EMPTY,
@@ -45,7 +48,7 @@ export function ResetPasswordDialog({ row }: { row: User }) {
       { id: row.id, password: values.password },
       {
         onSuccess: () => {
-          toast.success(`Пароль пользователя «${row.username}» сброшен`);
+          toast.success(t("resetPassword.done", { username: row.username }));
           form.reset(EMPTY);
           setOpen(false);
         },
@@ -63,26 +66,26 @@ export function ResetPasswordDialog({ row }: { row: User }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={`Сбросить пароль пользователя ${row.username}`}>
+        <Button variant="ghost" size="sm" aria-label={t("resetPassword.triggerAria", { username: row.username })}>
           <KeyRound />
-          Сбросить пароль
+          {t("resetPassword.trigger")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Сброс пароля: {row.username}</DialogTitle>
+          <DialogTitle>{t("resetPassword.title", { username: row.username })}</DialogTitle>
           <DialogDescription>
-            Все активные сессии пользователя «{row.full_name}» будут завершены.
+            {t("resetPassword.desc", { fullName: row.full_name })}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          <FormField id="password" label="Новый пароль" required error={errors.password?.message}>
+          <FormField id="password" label={t("resetPassword.newPassword")} required error={errors.password?.message}>
             {(aria) => (
               <PasswordInput {...aria} {...register("password")} autoComplete="new-password" autoFocus />
             )}
           </FormField>
 
-          <FormField id="confirm" label="Подтверждение пароля" required error={errors.confirm?.message}>
+          <FormField id="confirm" label={t("resetPassword.confirmPassword")} required error={errors.confirm?.message}>
             {(aria) => (
               <PasswordInput {...aria} {...register("confirm")} autoComplete="new-password" />
             )}
@@ -90,7 +93,7 @@ export function ResetPasswordDialog({ row }: { row: User }) {
 
           <DialogFooter>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? "Сохранение…" : "Сбросить пароль"}
+              {mutation.isPending ? t("common.saving") : t("resetPassword.submit")}
             </Button>
           </DialogFooter>
         </form>

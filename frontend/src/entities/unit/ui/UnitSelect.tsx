@@ -1,6 +1,7 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { useActiveUnits } from "../api/queries";
 import type { FieldAria } from "@/shared/ui/form-field";
+import { useT } from "@/shared/i18n/I18nContext";
 
 interface UnitSelectProps {
   value: number | undefined;
@@ -14,6 +15,7 @@ interface UnitSelectProps {
  * `GET /units?is_active=true`). Значение — unit_id (число).
  */
 export function UnitSelect({ value, onChange, aria, disabled }: UnitSelectProps) {
+  const { t } = useT();
   const { data, isLoading } = useActiveUnits();
   const units = data?.items ?? [];
 
@@ -24,7 +26,7 @@ export function UnitSelect({ value, onChange, aria, disabled }: UnitSelectProps)
       disabled={disabled || isLoading}
     >
       <SelectTrigger id={aria.id} aria-invalid={aria["aria-invalid"]} aria-describedby={aria["aria-describedby"]} aria-required={aria["aria-required"]}>
-        <SelectValue placeholder={isLoading ? "Загрузка…" : "Выберите единицу измерения"} />
+        <SelectValue placeholder={isLoading ? t("common.loading") : t("select.unitPlaceholder")} />
       </SelectTrigger>
       <SelectContent>
         {units.map((u) => (

@@ -16,6 +16,7 @@ import {
   DialogTrigger,
 } from "@/shared/ui/dialog";
 import { applyApiError } from "@/shared/lib/apply-api-error";
+import { useT } from "@/shared/i18n/I18nContext";
 import { ExpenseTypeFormFields } from "./ExpenseTypeFormFields";
 import {
   expenseTypeFormSchema,
@@ -24,6 +25,7 @@ import {
 } from "./expense-type.schema";
 
 export function ExpenseTypeEditDialog({ row }: { row: ExpenseType }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const mutation = useUpdateExpenseType();
   const initial: ExpenseTypeFormValues = {
@@ -41,7 +43,7 @@ export function ExpenseTypeEditDialog({ row }: { row: ExpenseType }) {
       { id: row.id, body: toExpenseTypeUpdate(values) },
       {
         onSuccess: () => {
-          toast.success("Изменения сохранены");
+          toast.success(t("common.changesSaved"));
           setOpen(false);
         },
         onError: (error) => applyApiError(error, form.setError),
@@ -58,21 +60,21 @@ export function ExpenseTypeEditDialog({ row }: { row: ExpenseType }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={`Изменить тип ${row.name}`}>
+        <Button variant="ghost" size="sm" aria-label={t("expenseTypeForm.editAria", { name: row.name })}>
           <Pencil />
-          Изменить
+          {t("common.edit")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Тип расхода товара</DialogTitle>
-          <DialogDescription>Измените данные и сохраните.</DialogDescription>
+          <DialogTitle>{t("expenseTypeForm.editTitle")}</DialogTitle>
+          <DialogDescription>{t("expenseTypeForm.editDesc")}</DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <ExpenseTypeFormFields form={form} mode="update" />
           <DialogFooter>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? "Сохранение…" : "Сохранить"}
+              {mutation.isPending ? t("common.saving") : t("common.save")}
             </Button>
           </DialogFooter>
         </form>

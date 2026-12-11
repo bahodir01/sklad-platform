@@ -13,6 +13,7 @@ import { Label } from "@/shared/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { usePageParams } from "@/shared/lib/use-page-params";
 import { formatDate } from "@/shared/lib/format";
+import { useT } from "@/shared/i18n/I18nContext";
 
 // «Открытые» уведомления к приобретению = draft (ещё ни одной закупки) ИЛИ
 // in_progress (частично закуплено). closed приобретать нельзя (остаток 0, SV-7).
@@ -25,6 +26,7 @@ const ALL = "__open__";
  * нет (только POST). По умолчанию показываем все, кроме закрытых.
  */
 export function AcquisitionsPage() {
+  const { t } = useT();
   const { page, size, setPage, get, setFilter } = usePageParams();
   // Уведомление создаётся как draft и становится in_progress лишь после первой
   // частичной закупки — поэтому «к приобретению» это НЕ только in_progress.
@@ -40,25 +42,25 @@ export function AcquisitionsPage() {
   const columns: Column<NotificationListItem>[] = [
     {
       key: "number",
-      header: "№ уведомления",
+      header: t("notifications.col.number"),
       render: (n) => <span className="font-mono text-[12.5px]">{n.number}</span>,
     },
-    { key: "date", header: "Дата", render: (n) => formatDate(n.date) },
-    { key: "warehouse", header: "Склад назначения", render: (n) => wh.name(n.warehouse_id) },
-    { key: "status", header: "Статус", render: (n) => <NotificationStatusBadge status={n.status} /> },
+    { key: "date", header: t("notifications.col.date"), render: (n) => formatDate(n.date) },
+    { key: "warehouse", header: t("notifications.col.warehouse"), render: (n) => wh.name(n.warehouse_id) },
+    { key: "status", header: t("notifications.col.status"), render: (n) => <NotificationStatusBadge status={n.status} /> },
   ];
 
   return (
     <section>
       <PageHeader
-        breadcrumb="Документы › Приобретения"
-        title="Приобретения"
-        subtitle="Проведение закупки на основании уведомления (контроль перезакупки на сервере)"
+        breadcrumb={t("acquisitions.breadcrumb")}
+        title={t("acquisitions.title")}
+        subtitle={t("acquisitions.subtitle")}
       />
 
       <div className="mb-4 flex items-center gap-2">
         <Label htmlFor="acq-status" className="text-muted-foreground">
-          Статус
+          {t("filter.status")}
         </Label>
         <Select
           value={status ?? ALL}
@@ -68,33 +70,33 @@ export function AcquisitionsPage() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL}>Открытые (кроме закрытых)</SelectItem>
-            <SelectItem value="draft">Черновик</SelectItem>
-            <SelectItem value="in_progress">В работе</SelectItem>
-            <SelectItem value="closed">Закрыто</SelectItem>
+            <SelectItem value={ALL}>{t("acquisitions.filterOpen")}</SelectItem>
+            <SelectItem value="draft">{t("notificationStatus.draft")}</SelectItem>
+            <SelectItem value="in_progress">{t("notificationStatus.in_progress")}</SelectItem>
+            <SelectItem value="closed">{t("notificationStatus.closed")}</SelectItem>
           </SelectContent>
         </Select>
       </div>
 
       <div className="rounded-lg border">
         <DataTable
-          caption="Уведомления к приобретению"
+          caption={t("acquisitions.caption")}
           columns={columns}
           rows={rows}
           rowKey={(n) => n.id}
           isLoading={query.isLoading}
           isError={query.isError}
           onRetry={() => query.refetch()}
-          emptyText="Нет уведомлений к приобретению"
+          emptyText={t("acquisitions.empty")}
           rowActions={(n) => (
             <Button
               size="sm"
               onClick={() => setAcqFor(n.id)}
               disabled={n.status === "closed"}
-              title={n.status === "closed" ? "Уведомление закрыто — приобретать нечего" : undefined}
+              title={n.status === "closed" ? t("acquisitions.closedTitle") : undefined}
             >
               <PlusCircle className="h-4 w-4" />
-              Провести
+              {t("acquisitions.proceed")}
             </Button>
           )}
         />

@@ -100,7 +100,12 @@ def generate_notification_pdf(self, notification_id: int) -> dict:
 
 async def _generate_notification_pdf(notification_id: int) -> dict:
     from app.modules.documents.repository import DocumentsRepository
-    from app.shared.pdf import build_org_context, html_to_pdf, render_template
+    from app.shared.pdf import (
+        build_org_context,
+        html_to_pdf,
+        render_template,
+        with_notification_header,
+    )
     from app.shared.storage import put_object
 
     async with task_session() as session:
@@ -125,7 +130,7 @@ async def _generate_notification_pdf(notification_id: int) -> dict:
         # Тот же шаблон и тот же рендер, что печать бланка (shared/pdf).
         html = render_template(
             "notification.html",
-            {"n": notif, "items": items_ctx, "org": build_org_context()},
+            {"n": notif, "items": items_ctx, "org": with_notification_header(await build_org_context(session), notif)},
         )
         pdf_bytes = html_to_pdf(html)
 

@@ -25,7 +25,7 @@ from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
-from app.shared.enums import UserCategory, UserRole
+from app.shared.enums import Language, UserCategory, UserRole
 
 
 class User(Base):
@@ -93,6 +93,18 @@ class User(Base):
     )
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("true")
+    )
+    # Точечный запрет «Расход денег» (вне спека15, не по категории — по
+    # конкретному человеку, см. modules/cash/service.py). Не связан с
+    # is_active/category: смысла для admin нет (у него нет кассы, INV-9), но
+    # колонка общая на всех — не стоит того, чтобы гонять отдельный CHECK.
+    can_submit_expenses: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("true")
+    )
+    # Вне спека15/02-contract.json: язык интерфейса (сайт, бот, тексты ошибок
+    # API) — «Пользователи» (админ) или сам сотрудник (PATCH /auth/me).
+    language: Mapped[Language] = mapped_column(
+        SAEnum(Language, name="user_language"), nullable=False, server_default=text("'ru'")
     )
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

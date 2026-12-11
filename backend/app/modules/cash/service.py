@@ -14,8 +14,8 @@
         COMMIT
 
 Два места, где легко ошибиться и оба закрыты:
-  * SV-6 — кассу берёт СЕРВЕР из users.category, клиент её не присылает. Иначе
-    учитель списал бы из кассы работников, подделав тело запроса.
+  * Касса одна (миграция 0011) — её берёт СЕРВЕР, клиент cash_desk_id не
+    присылает ни на приходе, ни на расходе.
   * FOR UPDATE ОБЯЗАТЕЛЕН. Без него два параллельных расхода прочитают один и тот
     же баланс, оба пройдут проверку и оба спишут — уход в минус при гонке. CHECK
     (balance >= 0) в БД — последний рубеж, но пользователю нужен внятный текст, а
@@ -43,7 +43,7 @@ from app.modules.cash.models import CashDesk, MoneyExpense, MoneyIncome
 from app.modules.cash.repository import CashRepository
 from app.modules.cash.schemas import MoneyExpenseSubmission, MoneyIncomeCreate
 from app.modules.catalog.models import ExpenseCategory
-from app.shared.enums import CashDeskType, CatalogStatus
+from app.shared.enums import CashDeskType, CatalogStatus, UserRole
 from app.shared.numbering import next_document_number
 from app.shared.pagination import PageParams
 from app.shared.storage import put_object, sniff_receipt
@@ -62,6 +62,14 @@ class CashService:
     async def list_desks(self) -> list[CashDesk]:
         return await self._repo.list_desks()
 
+    async def _lock_main_desk(self) -> CashDesk:
+        desk = await self._session.scalar(
+            select(CashDesk).where(CashDesk.type == CashDeskType.main).with_for_update()
+        )
+        if desk is None:  # pragma: no cover — касса засеяна миграцией 0011
+            raise NotFoundError("Касса", CashDeskType.main.value)
+        return desk
+
     # ══════════════════ Приход — admin only (§7.2) ══════════════════
 
     async def create_income(
@@ -73,11 +81,7 @@ class CashService:
         расход (или два прихода) прочитают один баланс и один из апдейтов
         потеряется (lost update). FOR UPDATE сериализует изменения баланса.
         """
-        desk = await self._session.scalar(
-            select(CashDesk).where(CashDesk.id == payload.cash_desk_id).with_for_update()
-        )
-        if desk is None:
-            raise NotFoundError("Касса", payload.cash_desk_id)
+        desk = await self._lock_main_desk()
 
         income = MoneyIncome(
             cash_desk_id=desk.id,
@@ -103,7 +107,7 @@ class CashService:
     ) -> MoneyExpense:
         """POST /cash/expenses. Порядок строго по §5.4 — переставлять нельзя.
 
-        1. SV-6: касса — из user.category, НЕ с клиента.
+        1. Расход проводит только сотрудник (teacher/worker), касса — единая.
         2. INV-7: чек обязателен — валидируем magic bytes/размер ДО любой записи.
         3. Вид расхода существует и активен (чистая ошибка + нет осиротевшего файла).
         4. SELECT ... FOR UPDATE по кассе.
@@ -111,15 +115,18 @@ class CashService:
         6. Сохранить чек в MinIO (фолбэк локальный) → receipt_url.
         7. INSERT money_expense; UPDATE balance = balance - amount.
         """
-        # ── 1. SV-6: касса определяется сервером из категории сотрудника ──
-        if user.category is None:
-            # admin (category IS NULL, INV-9) кассы сотрудника не имеет — расход
-            # проводит сотрудник teacher/worker. Роль отсекается и в роутере.
+        # ── 1. Расход проводит сотрудник; роль отсекается и в роутере ──
+        if user.role == UserRole.admin:
             raise ForbiddenError(
-                "Расход из кассы доступен только сотрудникам категорий "
-                "«teacher»/«worker» (SV-6)"
+                "Расход из кассы оформляют сотрудники (учитель/работник), "
+                "не администратор"
             )
-        desk_type = CashDeskType(user.category.value)
+        # Точечный запрет (вне спека15, modules/auth/models.py): по конкретному
+        # человеку. Проверяем раньше денег/вида расхода — это отдельное правило.
+        if not user.can_submit_expenses:
+            raise ForbiddenError(
+                "Вам не разрешено оформлять расход денег. Обратитесь к администратору"
+            )
 
         # ── 2. INV-7: чек обязателен, whitelist jpg/png/pdf по magic bytes ──
         content_type, ext = self._validate_receipt(receipt_bytes)
@@ -135,20 +142,12 @@ class CashService:
             )
 
         # ── 4. FOR UPDATE по кассе (SV-3-аналог для денег, AP-9) ──
-        desk = await self._session.scalar(
-            select(CashDesk).where(CashDesk.type == desk_type).with_for_update()
-        )
-        if desk is None:  # pragma: no cover — кассы засижены начальной миграцией
-            raise NotFoundError("Касса", desk_type.value)
+        desk = await self._lock_main_desk()
 
         # ── 5. ОВ-2 жёсткая блокировка: не уходим в минус ──
         if desk.balance < payload.amount:
             # Файл ещё не сохранён, INSERT не сделан — баланс кассы не тронут.
-            raise InsufficientFunds(
-                available=desk.balance,
-                requested=payload.amount,
-                desk=desk_type.value,
-            )
+            raise InsufficientFunds(available=desk.balance, requested=payload.amount)
 
         # ── 6. Чек в MinIO (бакет receipts). Ключ одинаков и в фолбэке. ──
         key = f"expenses/{dt.date.today():%Y/%m}/{uuid.uuid4().hex}.{ext}"

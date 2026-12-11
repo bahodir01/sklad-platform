@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "lint": "tsc --noEmit",
+    "lint": "tsc -p tsconfig.app.json --noEmit",
     "api:types": "openapi-typescript http://localhost:8000/openapi.json -o src/shared/api/schema.d.ts",
     "ui:manifest": "tsx scripts/build-ui-manifest.ts"
   },

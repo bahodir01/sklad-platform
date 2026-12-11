@@ -41,6 +41,15 @@ export const ROUTES = {
 
   // ── Администрирование: интеграции (admin, спека15 §5а) ───────────
   integrations: "/admin/integrations",
+
+  // ── Администрирование: журнал IT-поддержки (admin, вне спека15) ──
+  supportMessages: "/admin/support-messages",
+
+  // ── Администрирование: рассылка в Telegram-группы (admin, сервис notifier/) ──
+  groupNotifier: "/admin/group-notifier",
+
+  // ── Администрирование: реквизиты печатных бланков (admin) ──────────
+  printSettings: "/admin/print-settings",
 } as const;
 
 /** Точка входа после логина зависит от роли — вычисляется в <RoleHome/>. */

@@ -49,7 +49,6 @@ export function useCashflowReport(
   return useQuery<CashflowReport>({
     queryKey: reportKeys.cashflow(params),
     queryFn: () => api.get<CashflowReport>("/reports/cashflow", { format: "json", ...params }),
-    enabled: !!params.category,
     placeholderData: (prev) => prev,
   });
 }

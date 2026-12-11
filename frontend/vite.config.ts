@@ -14,6 +14,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Cloudflare quick tunnel даёт случайный *.trycloudflare.com при каждом
+    // рестарте — фиксировать конкретный host бессмысленно, поэтому открыты все.
+    allowedHosts: true,
     proxy: {
       "/api": {
         target: "http://localhost:8000",

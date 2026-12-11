@@ -130,16 +130,16 @@ class CashDeskBalance(BaseModel):
 
 
 class CashflowSummary(BaseModel):
-    """Итоги ДДС за период по выбранной категории (кассе) + актуальные балансы
-    обеих касс (ТЗ §8.2: «баланс каждой кассы, итоги прихода/расхода»)."""
+    """Итоги ДДС за период по единой кассе + её актуальный баланс. category —
+    необязательный фильтр расходов по категории сотрудника (None = все)."""
 
-    category: UserCategory
+    category: UserCategory | None
     date_from: dt.date | None
     date_to: dt.date | None
-    total_income: Decimal  # приход по кассе категории за период
+    total_income: Decimal  # приход по единой кассе за период
     total_expense: Decimal  # расход по отфильтрованному множеству
     net: Decimal  # приход − расход
-    desk_balances: list[CashDeskBalance]  # актуальные балансы ОБЕИХ касс
+    desk_balances: list[CashDeskBalance]  # баланс единой кассы
 
 
 class CashflowReport(BaseModel):

@@ -34,6 +34,15 @@ class CatalogStatus(str, Enum):
     archived = "archived"
 
 
+class Language(str, Enum):
+    """users.language — вне спека15/02-contract.json: язык интерфейса
+    (сайт, Telegram-бот, тексты ошибок API). Задаёт админ («Пользователи»)
+    или сам сотрудник (PATCH /auth/me). uz — лотин алифбоси (не кирилл)."""
+
+    ru = "ru"
+    uz = "uz"
+
+
 class NotificationStatus(str, Enum):
     draft = "draft"
     in_progress = "in_progress"
@@ -64,5 +73,7 @@ class MovementDocType(str, Enum):
 
 
 class CashDeskType(str, Enum):
-    teacher = "teacher"
-    worker = "worker"
+    """Единая касса (миграция 0011): одна строка cash_desks на всю организацию.
+    Раньше было две (teacher, worker) с выбором по users.category."""
+
+    main = "main"

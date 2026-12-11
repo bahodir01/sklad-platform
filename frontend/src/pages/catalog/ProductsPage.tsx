@@ -15,12 +15,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ProductCreateDialog } from "@/features/catalog/product-form/ProductCreateDialog";
 import { ProductEditDialog } from "@/features/catalog/product-form/ProductEditDialog";
 import { ArchiveAction } from "@/features/catalog/archive-action/ArchiveAction";
+import { useT } from "@/shared/i18n/I18nContext";
 
-const L = (name: string) => fieldByName(productFields, name).label;
 const ALL = "__all__";
 
 /** Номенклатура → /catalog/products (§8.2). Фильтры status и unit_id (реализованы в API). */
 export function ProductsPage() {
+  const { t } = useT();
+  const L = (name: string) => {
+    const f = fieldByName(productFields, name);
+    return f.labelKey ? t(f.labelKey) : f.label;
+  };
   const canWrite = useCan("catalog:write");
   const { page, size, get, setFilter, setPage } = usePageParams();
   const status = get("status");
@@ -42,14 +47,14 @@ export function ProductsPage() {
 
   return (
     <CatalogScreen
-      title="Номенклатура"
+      title={t("products.title")}
       actions={canWrite ? <ProductCreateDialog /> : null}
       filters={
         <>
           <StatusFilter value={status} onChange={(v) => setFilter("status", v)} />
           <div className="flex items-center gap-2">
             <Label htmlFor="filter-unit" className="text-muted-foreground">
-              Единица измерения
+              {t("products.filterUnit")}
             </Label>
             <Select
               value={unitId ?? ALL}
@@ -59,7 +64,7 @@ export function ProductsPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>Все</SelectItem>
+                <SelectItem value={ALL}>{t("filter.all")}</SelectItem>
                 {(units.data?.items ?? []).map((u) => (
                   <SelectItem key={u.id} value={String(u.id)}>
                     {u.code} — {u.name}
@@ -83,7 +88,7 @@ export function ProductsPage() {
       }
     >
       <DataTable
-        caption="Справочник номенклатуры"
+        caption={t("products.caption")}
         columns={columns}
         rows={data?.items ?? []}
         rowKey={(r) => r.id}

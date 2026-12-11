@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -20,7 +20,8 @@ import { useProductLookup } from "@/entities/product/lib/use-product-lookup";
 import { useCreateAcquisition, type AcquisitionCreate } from "@/entities/acquisition/api/mutations";
 import { applyApiError } from "@/shared/lib/apply-api-error";
 import { todayIso, formatQty } from "@/shared/lib/format";
-import { acquisitionSchema, type AcquisitionFormValues } from "./acquisition.schema";
+import { useT } from "@/shared/i18n/I18nContext";
+import { createAcquisitionSchema, type AcquisitionFormValues } from "./acquisition.schema";
 
 interface AcquisitionCreateDialogProps {
   /** Уведомление-основание. null — диалог закрыт. */
@@ -35,9 +36,11 @@ interface AcquisitionCreateDialogProps {
  * отклоняет сервер (SV-1) — его сообщение выводится тостером.
  */
 export function AcquisitionCreateDialog({ notificationId, onClose }: AcquisitionCreateDialogProps) {
+  const { t } = useT();
   const detail = useNotification(notificationId);
   const products = useProductLookup();
   const create = useCreateAcquisition();
+  const acquisitionSchema = useMemo(() => createAcquisitionSchema(t), [t]);
 
   const form = useForm<AcquisitionFormValues>({
     resolver: zodResolver(acquisitionSchema),
@@ -83,7 +86,7 @@ export function AcquisitionCreateDialog({ notificationId, onClose }: Acquisition
     };
     create.mutate(payload, {
       onSuccess: (a) => {
-        toast.success(`Приобретение ${a.number} проведено`);
+        toast.success(t("acquisitionForm.created", { number: a.number }));
         onClose();
       },
       onError: (e) => applyApiError(e, form.setError),
@@ -97,7 +100,7 @@ export function AcquisitionCreateDialog({ notificationId, onClose }: Acquisition
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {detail.data ? `Приобретение по ${detail.data.number}` : "Приобретение"}
+            {detail.data ? t("acquisitionForm.title", { number: detail.data.number }) : t("acquisitionForm.titleGeneric")}
           </DialogTitle>
         </DialogHeader>
 
@@ -108,16 +111,16 @@ export function AcquisitionCreateDialog({ notificationId, onClose }: Acquisition
           </div>
         ) : detail.isError || !detail.data ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            Не удалось загрузить уведомление.
+            {t("acquisitionForm.loadError")}
           </p>
         ) : remaining.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            По этому уведомлению всё приобретено — остатка к приобретению нет.
+            {t("acquisitionForm.allPurchased")}
           </p>
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FormField id="date" label="Дата" required error={errors.date?.message}>
+              <FormField id="date" label={t("acquisitionForm.date")} required error={errors.date?.message}>
                 {(aria) => <Input {...aria} type="date" {...register("date")} />}
               </FormField>
 
@@ -127,7 +130,7 @@ export function AcquisitionCreateDialog({ notificationId, onClose }: Acquisition
                 render={({ field }) => (
                   <FormField
                     id="warehouse_id"
-                    label="Склад поступления"
+                    label={t("acquisitionForm.warehouse")}
                     required
                     error={errors.warehouse_id?.message}
                   >
@@ -144,29 +147,29 @@ export function AcquisitionCreateDialog({ notificationId, onClose }: Acquisition
               />
             </div>
 
-            <FormField id="supplier" label="Поставщик" error={errors.supplier?.message}>
-              {(aria) => <Input {...aria} {...register("supplier")} maxLength={255} placeholder="Необязательно" />}
+            <FormField id="supplier" label={t("acquisitionForm.supplier")} error={errors.supplier?.message}>
+              {(aria) => <Input {...aria} {...register("supplier")} maxLength={255} placeholder={t("acquisitionForm.supplierPlaceholder")} />}
             </FormField>
 
             <div className="space-y-2">
-              <span className="text-sm font-medium">Позиции к приобретению</span>
+              <span className="text-sm font-medium">{t("acquisitionForm.itemsLabel")}</span>
               {fields.map((f, i) => {
                 const src = remaining[i];
                 return (
                   <div key={f.id} className="flex items-start gap-2">
                     <div className="flex-1 pt-1">
-                      <p className="text-xs text-muted-foreground">Товар</p>
+                      <p className="text-xs text-muted-foreground">{t("acquisitionForm.product")}</p>
                       <p className="text-sm">
                         {src ? products.name(src.product_id) : ""}
                         <span className="ml-1 text-xs text-muted-foreground">
-                          (ост. {formatQty(src?.qty_remaining)})
+                          {t("acquisitionForm.remaining", { qty: formatQty(src?.qty_remaining) })}
                         </span>
                       </p>
                     </div>
                     <div className="w-28">
                       <FormField
                         id={`items.${i}.qty`}
-                        label="Кол-во"
+                        label={t("acquisitionForm.qty")}
                         required
                         error={errors.items?.[i]?.qty?.message}
                       >
@@ -176,7 +179,7 @@ export function AcquisitionCreateDialog({ notificationId, onClose }: Acquisition
                       </FormField>
                     </div>
                     <div className="w-28">
-                      <FormField id={`items.${i}.price`} label="Цена, UZS" error={errors.items?.[i]?.price?.message}>
+                      <FormField id={`items.${i}.price`} label={t("acquisitionForm.price")} error={errors.items?.[i]?.price?.message}>
                         {(aria) => (
                           <Input {...aria} type="number" step="any" min="0" className="text-right" {...register(`items.${i}.price`)} />
                         )}
@@ -189,7 +192,7 @@ export function AcquisitionCreateDialog({ notificationId, onClose }: Acquisition
                       className="mt-6"
                       onClick={() => remove(i)}
                       disabled={fields.length <= 1}
-                      aria-label="Убрать позицию"
+                      aria-label={t("acquisitionForm.removeItem")}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -203,7 +206,7 @@ export function AcquisitionCreateDialog({ notificationId, onClose }: Acquisition
 
             <DialogFooter>
               <Button type="submit" disabled={create.isPending}>
-                {create.isPending ? "Проведение…" : "Провести приобретение"}
+                {create.isPending ? t("acquisitionForm.submitting") : t("acquisitionForm.submit")}
               </Button>
             </DialogFooter>
           </form>

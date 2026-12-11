@@ -13,11 +13,15 @@ import { BoolCell } from "@/shared/ui/bool-cell";
 import { WarehouseCreateDialog } from "@/features/catalog/warehouse-form/WarehouseCreateDialog";
 import { WarehouseEditDialog } from "@/features/catalog/warehouse-form/WarehouseEditDialog";
 import { ArchiveAction } from "@/features/catalog/archive-action/ArchiveAction";
-
-const L = (name: string) => fieldByName(warehouseFields, name).label;
+import { useT } from "@/shared/i18n/I18nContext";
 
 /** Склады → /catalog/warehouses (§8.3). Несущий экран: allows_issuance + догрузка детали. */
 export function WarehousesPage() {
+  const { t } = useT();
+  const L = (name: string) => {
+    const f = fieldByName(warehouseFields, name);
+    return f.labelKey ? t(f.labelKey) : f.label;
+  };
   const canWrite = useCan("catalog:write");
   const { page, size, get, setFilter, setPage } = usePageParams();
   const status = get("status");
@@ -39,14 +43,14 @@ export function WarehousesPage() {
 
   return (
     <CatalogScreen
-      title="Склады"
+      title={t("warehouses.title")}
       actions={canWrite ? <WarehouseCreateDialog /> : null}
       filters={
         <>
           <StatusFilter value={status} onChange={(v) => setFilter("status", v)} />
           <BoolFilter
             id="filter-allows_issuance"
-            label="Склад списания"
+            label={t("warehouseField.allowsIssuance")}
             value={allowsIssuance}
             onChange={(v) => setFilter("allows_issuance", v)}
           />
@@ -65,7 +69,7 @@ export function WarehousesPage() {
       }
     >
       <DataTable
-        caption="Справочник складов"
+        caption={t("warehouses.caption")}
         columns={columns}
         rows={data?.items ?? []}
         rowKey={(r) => r.id}

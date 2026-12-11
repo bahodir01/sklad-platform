@@ -7,6 +7,7 @@
  */
 
 import type { components } from "@/shared/api/schema";
+import type { TranslationKey } from "@/shared/i18n/translations";
 
 export type MovementDocType = components["schemas"]["MovementDocType"];
 export type UserCategory = "teacher" | "worker";
@@ -101,9 +102,14 @@ export interface CashflowReport {
   summary: CashflowSummary;
 }
 
-/** Русские подписи вида документа движения (дублирует doc_type_label с бэка). */
-export const MOVEMENT_DOC_LABEL: Record<MovementDocType, string> = {
-  acquisition: "Приобретение",
-  transfer: "Перемещение",
-  writeoff: "Расход",
+/** Ключи перевода вида документа движения (дублирует doc_type_label с бэка). */
+const MOVEMENT_DOC_LABEL_KEY: Record<MovementDocType, TranslationKey> = {
+  acquisition: "movementDoc.acquisition",
+  transfer: "movementDoc.transfer",
+  writeoff: "movementDoc.writeoff",
 };
+
+/** Подпись вида документа переводом текущего языка — вызывать с `t` из useT(). */
+export function movementDocLabel(type: MovementDocType, t: (key: TranslationKey) => string): string {
+  return t(MOVEMENT_DOC_LABEL_KEY[type]);
+}

@@ -2,10 +2,10 @@
 
     python -m app.seed
 
-ДВЕ КАССЫ ЗДЕСЬ НЕ СОЗДАЮТСЯ. Они — часть начальной миграции
-(0001_initial_schema.py), потому что их существование это инвариант схемы,
+ЕДИНАЯ КАССА ЗДЕСЬ НЕ СОЗДАЁТСЯ. Она — часть миграций
+(0001_initial_schema.py, 0011_unified_cash_desk.py): её существование — инвариант схемы,
 а не опциональные демо-данные: money_expense.cash_desk_id NOT NULL, и без
-двух строк cash_desks система нерабочая. Через API они не создаются тоже.
+строки cash_desks система нерабочая. Через API она не создаётся тоже.
 
 Здесь — только стартовый администратор: без него в системе невозможно
 завести ни одного пользователя, а регистрации в ТЗ нет (пользователей
@@ -51,12 +51,12 @@ async def verify_cash_desks() -> None:
     async with SessionLocal() as session:
         rows = list(await session.scalars(select(CashDesk)))
         types = sorted(desk.type.value for desk in rows)
-        if types != ["teacher", "worker"]:
+        if types != ["main"]:
             raise SystemExit(
-                f"Кассы в БД: {types or 'нет'}. Ожидались ровно две (teacher, worker). "
+                f"Кассы в БД: {types or 'нет'}. Ожидалась ровно одна единая касса (main). "
                 f"Накатите миграции: alembic upgrade head"
             )
-        print("Кассы на месте: teacher, worker")
+        print("Единая касса на месте")
 
 
 async def main() -> None:

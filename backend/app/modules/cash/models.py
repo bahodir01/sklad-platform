@@ -33,8 +33,9 @@ from app.shared.enums import CashDeskType
 
 
 class CashDesk(Base):
-    """Ровно ДВЕ строки (teacher, worker) — seed-данные начальной миграции.
-    Через API кассы не создаются и не удаляются: type UNIQUE это и закрепляет."""
+    """Ровно ОДНА строка (type='main') — единая касса (миграция 0011). Через API
+    кассы не создаются и не удаляются: type UNIQUE + единственное значение enum
+    это и закрепляют."""
 
     __tablename__ = "cash_desks"
     __table_args__ = (
@@ -101,8 +102,7 @@ class MoneyExpense(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    # SV-6: кассу определяет СЕРВЕР из users.category, клиент её не присылает —
-    # иначе учитель спишет из кассы работников, подделав тело запроса.
+    # Кассу определяет СЕРВЕР (единая касса), клиент её не присылает.
     cash_desk_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("cash_desks.id", ondelete="RESTRICT"), nullable=False
     )

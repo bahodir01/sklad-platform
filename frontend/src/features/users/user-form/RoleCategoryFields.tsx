@@ -2,6 +2,7 @@ import { FormField } from "@/shared/ui/form-field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { roleLabel } from "@/shared/config/roles";
 import { categoryLabel } from "@/entities/user/lib/category-label";
+import { useT } from "@/shared/i18n/I18nContext";
 import type { UserCategory, UserRole } from "@/shared/api/model-types";
 
 const ROLE_OPTIONS: UserRole[] = ["admin", "teacher", "worker"];
@@ -29,9 +30,10 @@ export function RoleCategoryFields({
   roleError,
   categoryError,
 }: Props) {
+  const { t, lang } = useT();
   return (
     <>
-      <FormField id="role" label="Роль" required error={roleError}>
+      <FormField id="role" label={t("userField.role")} required error={roleError}>
         {(aria) => (
           <Select value={role} onValueChange={(v) => onRoleChange(v as UserRole)}>
             <SelectTrigger
@@ -44,7 +46,7 @@ export function RoleCategoryFields({
             <SelectContent>
               {ROLE_OPTIONS.map((r) => (
                 <SelectItem key={r} value={r}>
-                  {roleLabel(r)}
+                  {roleLabel(r, lang)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -53,7 +55,7 @@ export function RoleCategoryFields({
       </FormField>
 
       {role !== "admin" ? (
-        <FormField id="category" label="Категория (касса)" required error={categoryError}>
+        <FormField id="category" label={t("userField.category")} required error={categoryError}>
           {(aria) => (
             <Select value={category ?? undefined} onValueChange={(v) => onCategoryChange(v as UserCategory)}>
               <SelectTrigger
@@ -61,12 +63,12 @@ export function RoleCategoryFields({
                 aria-invalid={aria["aria-invalid"]}
                 aria-describedby={aria["aria-describedby"]}
               >
-                <SelectValue placeholder="Выберите категорию" />
+                <SelectValue placeholder={t("userForm.categoryPlaceholder")} />
               </SelectTrigger>
               <SelectContent>
                 {CATEGORY_OPTIONS.map((c) => (
                   <SelectItem key={c} value={c}>
-                    {categoryLabel(c)}
+                    {categoryLabel(c, lang)}
                   </SelectItem>
                 ))}
               </SelectContent>

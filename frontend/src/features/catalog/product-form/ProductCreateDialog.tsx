@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -18,13 +18,16 @@ import {
   DialogTrigger,
 } from "@/shared/ui/dialog";
 import { applyApiError } from "@/shared/lib/apply-api-error";
-import { productCreateSchema, toProductCreate, type ProductCreateValues } from "./product.schema";
+import { useT } from "@/shared/i18n/I18nContext";
+import { createProductCreateSchema, toProductCreate, type ProductCreateValues } from "./product.schema";
 
 const EMPTY: ProductCreateValues = { name: "", unit_id: 0, sku: "" };
 
 export function ProductCreateDialog() {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const mutation = useCreateProduct();
+  const productCreateSchema = useMemo(() => createProductCreateSchema(t), [t]);
   const form = useForm<ProductCreateValues>({
     resolver: zodResolver(productCreateSchema),
     defaultValues: EMPTY,
@@ -33,7 +36,7 @@ export function ProductCreateDialog() {
   const onSubmit = (values: ProductCreateValues) => {
     mutation.mutate(toProductCreate(values), {
       onSuccess: () => {
-        toast.success("Товар создан");
+        toast.success(t("productForm.created"));
         form.reset(EMPTY);
         setOpen(false);
       },
@@ -52,18 +55,18 @@ export function ProductCreateDialog() {
       <DialogTrigger asChild>
         <Button>
           <Plus />
-          Добавить товар
+          {t("products.addBtn")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Новый товар</DialogTitle>
+          <DialogTitle>{t("productForm.createTitle")}</DialogTitle>
           <DialogDescription>
-            Единицу измерения после создания изменить нельзя — выберите внимательно.
+            {t("productForm.createDesc")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          <FormField id="name" label="Номенклатура" required error={form.formState.errors.name?.message}>
+          <FormField id="name" label={t("productField.name")} required error={form.formState.errors.name?.message}>
             {(aria) => <Input {...aria} {...form.register("name")} maxLength={255} autoFocus />}
           </FormField>
 
@@ -73,7 +76,7 @@ export function ProductCreateDialog() {
             render={({ field }) => (
               <FormField
                 id="unit_id"
-                label="Единица измерения"
+                label={t("productField.unitId")}
                 required
                 error={form.formState.errors.unit_id?.message}
               >
@@ -88,13 +91,13 @@ export function ProductCreateDialog() {
             )}
           />
 
-          <FormField id="sku" label="Артикул" error={form.formState.errors.sku?.message}>
+          <FormField id="sku" label={t("productField.sku")} error={form.formState.errors.sku?.message}>
             {(aria) => <Input {...aria} {...form.register("sku")} maxLength={64} />}
           </FormField>
 
           <DialogFooter>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? "Сохранение…" : "Создать"}
+              {mutation.isPending ? t("common.saving") : t("common.create")}
             </Button>
           </DialogFooter>
         </form>

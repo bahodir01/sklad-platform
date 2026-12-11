@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Send, Printer } from "lucide-react";
 import { useExpenses, useCashDesks } from "@/entities/cash/api/queries";
 import { useSubmitExpenses } from "@/entities/cash/api/mutations";
-import { CASH_DESK_LABEL } from "@/entities/cash/model/types";
+import { cashDeskLabel } from "@/entities/cash/model/types";
 import type { MoneyExpenseListItem, ExpenseRegistryRow } from "@/entities/cash/model/types";
 import { useActiveExpenseCategories } from "@/entities/expense-category/api/queries";
 import { PageHeader } from "@/shared/ui/page-header";
@@ -18,6 +18,7 @@ import type { Page } from "@/shared/api/types";
 import { usePageParams } from "@/shared/lib/use-page-params";
 import { formatDate, formatMoneyStr } from "@/shared/lib/format";
 import { printRegistry } from "@/shared/lib/print";
+import { useT } from "@/shared/i18n/I18nContext";
 
 function errMsg(e: unknown, fallback: string): string {
   return e instanceof ApiError ? e.message : fallback;
@@ -31,6 +32,7 @@ function errMsg(e: unknown, fallback: string): string {
  *   Передано    → просмотр с № реестра + перепечать реестра.
  */
 export function CashExpensesPage() {
+  const { t } = useT();
   const { page, size, setPage, get, setFilter } = usePageParams();
   // По умолчанию показываем непереданные (с ними работают).
   const submittedParam = get("submitted");
@@ -44,14 +46,14 @@ export function CashExpensesPage() {
   const catName = useMemo(() => {
     const m = new Map<number, string>();
     for (const c of categories.data?.items ?? []) m.set(c.id, c.name);
-    return (id: number) => m.get(id) ?? `Вид #${id}`;
-  }, [categories.data]);
+    return (id: number) => m.get(id) ?? t("cashExpenses.categoryFallback", { id });
+  }, [categories.data, t]);
 
   const deskLabel = useMemo(() => {
     const m = new Map<number, string>();
-    for (const d of desks.data ?? []) m.set(d.id, CASH_DESK_LABEL[d.type]);
-    return (id: number) => m.get(id) ?? `Касса #${id}`;
-  }, [desks.data]);
+    for (const d of desks.data ?? []) m.set(d.id, cashDeskLabel(d.type, t));
+    return (id: number) => m.get(id) ?? t("cashExpenses.deskFallback", { id });
+  }, [desks.data, t]);
 
   const rows = list.data?.items ?? [];
 
@@ -73,19 +75,19 @@ export function CashExpensesPage() {
 
   function handleSubmit() {
     if (selectedIds.length === 0) {
-      toast.info("Отметьте расходы для передачи");
+      toast.info(t("cashExpenses.selectToSubmit"));
       return;
     }
     submitMut.mutate(selectedIds, {
       onSuccess: (res) => {
         setSelected(new Set());
-        toast.success(`Передано: ${res.submitted.length}. Реестр ${res.register_no ?? "—"}`, {
+        toast.success(t("cashExpenses.submittedToast", { count: res.submitted.length, registerNo: res.register_no ?? "—" }), {
           action: res.register_no
-            ? { label: "Печать реестра", onClick: () => printExpenseRegistry(res.register_no!) }
+            ? { label: t("cashExpenses.printRegistry"), onClick: () => printExpenseRegistry(res.register_no!) }
             : undefined,
         });
       },
-      onError: (e) => toast.error(errMsg(e, "Не удалось передать в бухгалтерию")),
+      onError: (e) => toast.error(errMsg(e, t("cashExpenses.submitFailed"))),
     });
   }
 
@@ -98,50 +100,50 @@ export function CashExpensesPage() {
         size: 200,
       });
       printRegistry<ExpenseRegistryRow>(
-        "Реестр передачи в бухгалтерию (деньги)",
-        `Реестр № ${registerNo}`,
+        t("cashExpenses.registryTitle"),
+        t("cashExpenses.registrySubtitle", { registerNo }),
         [
-          { header: "Дата", value: (r) => formatDate(r.date) },
-          { header: "Вид расхода", value: (r) => catName(r.expense_category_id) },
-          { header: "Сумма", value: (r) => formatMoneyStr(r.amount), align: "right" },
-          { header: "Сотрудник", value: (r) => `#${r.employee_id}` },
-          { header: "Передано", value: (r) => formatDate(r.submitted_at) },
+          { header: t("cashExpenses.col.date"), value: (r) => formatDate(r.date) },
+          { header: t("cashExpenses.col.category"), value: (r) => catName(r.expense_category_id) },
+          { header: t("cashExpenses.col.amount"), value: (r) => formatMoneyStr(r.amount), align: "right" },
+          { header: t("cashExpenses.col.employee"), value: (r) => `#${r.employee_id}` },
+          { header: t("cashExpenses.col.submitted"), value: (r) => formatDate(r.submitted_at) },
         ],
         res.items,
       );
     } catch (e) {
-      toast.error(errMsg(e, "Не удалось загрузить реестр"));
+      toast.error(errMsg(e, t("cashExpenses.loadRegistryFailed")));
     }
   }
 
   const columns: Column<MoneyExpenseListItem>[] = [
-    { key: "date", header: "Дата", render: (e) => formatDate(e.date) },
-    { key: "desk", header: "Касса", render: (e) => deskLabel(e.cash_desk_id) },
-    { key: "category", header: "Вид расхода", render: (e) => catName(e.expense_category_id) },
-    { key: "amount", header: "Сумма", align: "right", render: (e) => formatMoneyStr(e.amount) },
+    { key: "date", header: t("cashExpenses.col.date"), render: (e) => formatDate(e.date) },
+    { key: "desk", header: t("cashExpenses.col.desk"), render: (e) => deskLabel(e.cash_desk_id) },
+    { key: "category", header: t("cashExpenses.col.category"), render: (e) => catName(e.expense_category_id) },
+    { key: "amount", header: t("cashExpenses.col.amount"), align: "right", render: (e) => formatMoneyStr(e.amount) },
     ...(submitted
       ? ([
-          { key: "register", header: "№ реестра", render: (e) => (
+          { key: "register", header: t("cashExpenses.col.registerNo"), render: (e) => (
             <span className="font-mono text-[12.5px]">{e.submitted_register_no ?? "—"}</span>
           ) },
-          { key: "submitted_at", header: "Передано", render: (e) => formatDate(e.submitted_at) },
+          { key: "submitted_at", header: t("cashExpenses.col.submitted"), render: (e) => formatDate(e.submitted_at) },
         ] as Column<MoneyExpenseListItem>[])
       : ([
-          { key: "state", header: "Статус", render: () => <Badge variant="warning">Не передано</Badge> },
+          { key: "state", header: t("cashExpenses.col.status"), render: () => <Badge variant="warning">{t("cashExpenses.notSubmitted")}</Badge> },
         ] as Column<MoneyExpenseListItem>[])),
   ];
 
   return (
     <section>
       <PageHeader
-        breadcrumb="Деньги › Передача расходов"
-        title="Передача расходов"
-        subtitle="Учёт передачи расходов денег в бухгалтерию (у денег нет этапа подписи — чек заменяет подпись)"
+        breadcrumb={t("cashExpenses.breadcrumb")}
+        title={t("cashExpenses.title")}
+        subtitle={t("cashExpenses.subtitle")}
         actions={
           !submitted ? (
             <Button onClick={handleSubmit} disabled={submitMut.isPending || selectedIds.length === 0}>
               <Send className="h-4 w-4" />
-              Передать в бухгалтерию{selectedIds.length ? ` (${selectedIds.length})` : ""}
+              {t("cashExpenses.submitBtn")}{selectedIds.length ? ` (${selectedIds.length})` : ""}
             </Button>
           ) : null
         }
@@ -150,24 +152,24 @@ export function CashExpensesPage() {
       <div className="mb-4">
         <BoolFilter
           id="filter-submitted"
-          label="Передача"
+          label={t("cashExpenses.filterLabel")}
           value={submittedParam}
           onChange={(v) => setFilter("submitted", v)}
-          trueLabel="Передано"
-          falseLabel="Не передано"
+          trueLabel={t("cashExpenses.filterSubmitted")}
+          falseLabel={t("cashExpenses.filterNotSubmitted")}
         />
       </div>
 
       <div className="rounded-lg border">
         <DataTable
-          caption="Расходы денег для передачи в бухгалтерию"
+          caption={t("cashExpenses.caption")}
           columns={columns}
           rows={rows}
           rowKey={(e) => e.id}
           isLoading={list.isLoading}
           isError={list.isError}
           onRetry={() => list.refetch()}
-          emptyText={submitted ? "Переданных расходов пока нет" : "Нет непереданных расходов"}
+          emptyText={submitted ? t("cashExpenses.emptySubmitted") : t("cashExpenses.emptyNotSubmitted")}
           selectedKeys={!submitted ? selected : undefined}
           onToggleRow={!submitted ? toggleRow : undefined}
           onToggleAll={!submitted ? toggleAll : undefined}
@@ -177,7 +179,7 @@ export function CashExpensesPage() {
                   e.submitted_register_no ? (
                     <Button size="sm" variant="outline" onClick={() => printExpenseRegistry(e.submitted_register_no!)}>
                       <Printer className="h-4 w-4" />
-                      Реестр
+                      {t("cashExpenses.registry")}
                     </Button>
                   ) : (
                     <span className="text-xs text-muted-foreground">—</span>

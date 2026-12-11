@@ -80,7 +80,12 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Изменить свой язык интерфейса (вне спека15)
+         * @description Единственное самообслуживающее поле — язык (сайт/бот/ошибки API).
+         *     Любые другие правки — только через админский `PATCH /users/{id}`.
+         */
+        patch: operations["update_me_api_v1_auth_me_patch"];
         trace?: never;
     };
     "/api/v1/units": {
@@ -712,8 +717,8 @@ export interface paths {
         put?: never;
         /**
          * Провести расход денег с чеком (teacher/worker, §5.4)
-         * @description SV-6: cash_desk_id и employee_id НЕ принимаются с клиента — сервер берёт
-         *     кассу из user.category, сотрудника из JWT. Чек проверяется по magic bytes.
+         * @description cash_desk_id и employee_id НЕ принимаются с клиента — касса единая (её
+         *     берёт сервер), сотрудник из JWT. Чек проверяется по magic bytes.
          */
         post: operations["create_expense_api_v1_cash_expenses_post"];
         delete?: never;
@@ -780,7 +785,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** ДДС — фильтр по категории обязателен (AP-8) */
+        /** ДДС по единой кассе */
         get: operations["report_cashflow_api_v1_reports_cashflow_get"];
         put?: never;
         post?: never;
@@ -914,6 +919,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/integrations/telegram/support-group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** IT-поддержка бота (вне спека15): chat_id служебной группы для форвардинга обращений учителей/работников. Не секрет — сохраняется как есть, без проверки токеном (группу проверить нечем без реальной отправки). */
+        put: operations["update_telegram_support_group_api_v1_admin_integrations_telegram_support_group_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/integrations/telegram/kampus-service": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Кнопка «Kampus service» в меню бота: ссылка на отдельный бот (@username или https://t.me/…). Пусто — убрать кнопку. */
+        put: operations["update_telegram_kampus_service_api_v1_admin_integrations_telegram_kampus_service_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/print-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Реквизиты бланков: шапка и подпись */
+        get: operations["get_print_settings_api_v1_admin_print_settings_get"];
+        /** Изменить реквизиты бланков (действуют со следующей печати) */
+        put: operations["update_print_settings_api_v1_admin_print_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -975,6 +1032,111 @@ export interface paths {
          */
         post: operations["reset_password_api_v1_users__id__reset_password_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/support-messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Журнал обращений IT-поддержки (admin, только чтение) */
+        get: operations["list_support_messages_api_v1_support_messages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/group-notifier/bots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Боты рассылки */
+        get: operations["list_bots_api_v1_admin_group_notifier_bots_get"];
+        put?: never;
+        /** Добавить бота (токен проверяется в Telegram) */
+        post: operations["add_bot_api_v1_admin_group_notifier_bots_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/group-notifier/bots/{bot_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Удалить бота вместе с его группами */
+        delete: operations["delete_bot_api_v1_admin_group_notifier_bots__bot_id__delete"];
+        options?: never;
+        head?: never;
+        /** Изменить бота: название, разрешённые отправители */
+        patch: operations["update_bot_api_v1_admin_group_notifier_bots__bot_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/group-notifier/bots/{bot_id}/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Группы, где бот недавно появлялся */
+        get: operations["discover_api_v1_admin_group_notifier_bots__bot_id__discover_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/group-notifier/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Группы рассылки */
+        get: operations["list_groups_api_v1_admin_group_notifier_groups_get"];
+        put?: never;
+        /** Добавить группу */
+        post: operations["add_group_api_v1_admin_group_notifier_groups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/group-notifier/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Удалить группу */
+        delete: operations["delete_group_api_v1_admin_group_notifier_groups__group_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1206,9 +1368,11 @@ export interface components {
         };
         /**
          * CashDeskType
+         * @description Единая касса (миграция 0011): одна строка cash_desks на всю организацию.
+         *     Раньше было две (teacher, worker) с выбором по users.category.
          * @enum {string}
          */
-        CashDeskType: "teacher" | "worker";
+        CashDeskType: "main";
         /**
          * CatalogStatus
          * @description SV-8: справочники не удаляются физически, только архивируются.
@@ -1411,6 +1575,16 @@ export interface components {
              * @description Маска секрета (напр. 123456:AAE••••1234); None — секрет ещё не задан
              */
             masked_secret?: string | null;
+            /**
+             * Support Group Chat Id
+             * @description Только для kind='telegram' (IT-поддержка бота, вне спека15): chat_id служебной группы для форвардинга обращений. Не секрет, отдаётся как есть (не маской).
+             */
+            support_group_chat_id?: number | null;
+            /**
+             * Kampus Service Link
+             * @description Только для kind='telegram': ссылка https://t.me/<bot> на отдельный бот «Kampus service» — кнопка в меню бота. None — кнопки нет.
+             */
+            kampus_service_link?: string | null;
         };
         /**
          * IntegrationUpdate
@@ -1433,6 +1607,14 @@ export interface components {
             request: components["schemas"]["RequestRead"];
             writeoff: components["schemas"]["WriteoffRead"];
         };
+        /**
+         * Language
+         * @description users.language — вне спека15/02-contract.json: язык интерфейса
+         *     (сайт, Telegram-бот, тексты ошибок API). Задаёт админ («Пользователи»)
+         *     или сам сотрудник (PATCH /auth/me). uz — лотин алифбоси (не кирилл).
+         * @enum {string}
+         */
+        Language: "ru" | "uz";
         /** LoginRequest */
         LoginRequest: {
             /** Username */
@@ -1513,10 +1695,9 @@ export interface components {
          * @description POST /cash/income — только admin (ТЗ §7.2).
          *
          *     author_id не принимается (api.create=false): сервер ставит его из JWT.
+         *     cash_desk_id не принимается: касса одна (миграция 0011), её берёт сервер.
          */
         MoneyIncomeCreate: {
-            /** Cash Desk Id */
-            cash_desk_id: number;
             /**
              * Amount
              * @description Сумма пополнения, UZS, > 0
@@ -1565,6 +1746,18 @@ export interface components {
          * @enum {string}
          */
         MovementDocType: "acquisition" | "transfer" | "writeoff";
+        /**
+         * MyLanguageUpdate
+         * @description `PATCH /auth/me` — сотрудник меняет СЕБЕ ТОЛЬКО язык интерфейса.
+         *
+         *     Не `UserUpdate`: тот роутер (`PATCH /users/{id}`) — только admin, любые
+         *     поля, чужая учётка. Здесь наоборот — узкая самообслуживающая ручка, чтобы
+         *     сотрудник, которому неудобно на русском, сам переключился на узбекский,
+         *     не дожидаясь администратора.
+         */
+        MyLanguageUpdate: {
+            language: components["schemas"]["Language"];
+        };
         /** NotificationCreate */
         NotificationCreate: {
             /**
@@ -1589,6 +1782,14 @@ export interface components {
              * @description Ehtiyojning asoslanishi
              */
             comment?: string | null;
+            /** Addressee Line1 */
+            addressee_line1?: string | null;
+            /** Addressee Line2 */
+            addressee_line2?: string | null;
+            /** Sender Line1 */
+            sender_line1?: string | null;
+            /** Sender Line2 */
+            sender_line2?: string | null;
             /** Items */
             items: components["schemas"]["NotificationItemCreate"][];
         };
@@ -1680,6 +1881,14 @@ export interface components {
             body_text: string;
             /** Division Name */
             division_name: string;
+            /** Addressee Line1 */
+            addressee_line1: string;
+            /** Addressee Line2 */
+            addressee_line2: string;
+            /** Sender Line1 */
+            sender_line1: string;
+            /** Sender Line2 */
+            sender_line2: string;
             /** Pdf Url */
             pdf_url: string | null;
             /**
@@ -1725,6 +1934,14 @@ export interface components {
             division_name?: string | null;
             /** Comment */
             comment?: string | null;
+            /** Addressee Line1 */
+            addressee_line1?: string | null;
+            /** Addressee Line2 */
+            addressee_line2?: string | null;
+            /** Sender Line1 */
+            sender_line1?: string | null;
+            /** Sender Line2 */
+            sender_line2?: string | null;
             /** Items */
             items?: components["schemas"]["NotificationItemUpdate"][] | null;
         };
@@ -1845,6 +2062,19 @@ export interface components {
             /** Pages */
             pages: number;
         };
+        /** Page[SupportMessageRead] */
+        Page_SupportMessageRead_: {
+            /** Items */
+            items: components["schemas"]["SupportMessageRead"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Pages */
+            pages: number;
+        };
         /** Page[UnitList] */
         Page_UnitList_: {
             /** Items */
@@ -1895,6 +2125,48 @@ export interface components {
         PasswordResetIn: {
             /** Password */
             password: string;
+        };
+        /**
+         * PrintSettingsRead
+         * @description `GET /admin/print-settings` — шапка «кому / от кого» и подпись бланков.
+         */
+        PrintSettingsRead: {
+            /** Addressee Line1 */
+            addressee_line1: string;
+            /** Addressee Line2 */
+            addressee_line2: string;
+            /** Sender Line1 */
+            sender_line1: string;
+            /** Sender Line2 */
+            sender_line2: string;
+            /** Signer Position */
+            signer_position: string;
+            /** Signer Name */
+            signer_name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * PrintSettingsUpdate
+         * @description `PUT /admin/print-settings` — все поля обязательны: строка печатается
+         *     на официальном бланке, пустая шапка/подпись недопустима.
+         */
+        PrintSettingsUpdate: {
+            /** Addressee Line1 */
+            addressee_line1: string;
+            /** Addressee Line2 */
+            addressee_line2: string;
+            /** Sender Line1 */
+            sender_line1: string;
+            /** Sender Line2 */
+            sender_line2: string;
+            /** Signer Position */
+            signer_position: string;
+            /** Signer Name */
+            signer_name: string;
         };
         /** ProductCreate */
         ProductCreate: {
@@ -2166,6 +2438,48 @@ export interface components {
              */
             skipped: number[];
         };
+        /** SupportMessageRead */
+        SupportMessageRead: {
+            /** Id */
+            id: number;
+            /** User Id */
+            user_id: number;
+            /** User Full Name */
+            user_full_name: string;
+            /** Message Text */
+            message_text: string;
+            /** Group Message Id */
+            group_message_id: number;
+            /** Reply Text */
+            reply_text: string | null;
+            /** Replied At */
+            replied_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * TelegramKampusServiceUpdate
+         * @description `PUT /admin/integrations/telegram/kampus-service` — бот «Kampus service»:
+         *     @username, username или ссылка https://t.me/<bot>. Сервер приводит к
+         *     ссылке. `None`/пусто — убрать кнопку из меню бота.
+         */
+        TelegramKampusServiceUpdate: {
+            /** Link */
+            link?: string | null;
+        };
+        /**
+         * TelegramSupportGroupUpdate
+         * @description `PUT /admin/integrations/telegram/support-group` — chat_id служебной
+         *     группы. `None` — очистить (кнопка «IT-проблема» в боте перестанет
+         *     работать, ответит «функция не настроена»).
+         */
+        TelegramSupportGroupUpdate: {
+            /** Chat Id */
+            chat_id?: number | null;
+        };
         /**
          * TokenResponse
          * @description Refresh-токена в теле НЕТ: он уходит только httpOnly+Secure cookie (§9).
@@ -2312,6 +2626,13 @@ export interface components {
             phone?: string | null;
             role: components["schemas"]["UserRole"];
             category?: components["schemas"]["UserCategory"] | null;
+            /**
+             * Can Submit Expenses
+             * @default true
+             */
+            can_submit_expenses: boolean;
+            /** @default ru */
+            language: components["schemas"]["Language"];
             /** Password */
             password: string;
         };
@@ -2334,6 +2655,9 @@ export interface components {
             category: components["schemas"]["UserCategory"] | null;
             /** Is Active */
             is_active: boolean;
+            /** Can Submit Expenses */
+            can_submit_expenses: boolean;
+            language: components["schemas"]["Language"];
         };
         /**
          * UserRead
@@ -2357,6 +2681,9 @@ export interface components {
             category: components["schemas"]["UserCategory"] | null;
             /** Is Active */
             is_active: boolean;
+            /** Can Submit Expenses */
+            can_submit_expenses: boolean;
+            language: components["schemas"]["Language"];
             /**
              * Created At
              * Format: date-time
@@ -2393,6 +2720,9 @@ export interface components {
             category?: components["schemas"]["UserCategory"] | null;
             /** Is Active */
             is_active?: boolean | null;
+            /** Can Submit Expenses */
+            can_submit_expenses?: boolean | null;
+            language?: components["schemas"]["Language"] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -2645,6 +2975,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserRead"];
+                };
+            };
+        };
+    };
+    update_me_api_v1_auth_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyLanguageUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -4470,9 +4833,9 @@ export interface operations {
     };
     report_cashflow_api_v1_reports_cashflow_get: {
         parameters: {
-            query: {
-                /** @description Категория/касса, ОБЯЗАТЕЛЬНО */
-                category: components["schemas"]["UserCategory"];
+            query?: {
+                /** @description Категория сотрудника (фильтр расходов) */
+                category?: components["schemas"]["UserCategory"] | null;
                 /** @description Вид расхода денег */
                 expense_category_id?: number | null;
                 /** @description Сотрудник */
@@ -4715,6 +5078,125 @@ export interface operations {
             };
         };
     };
+    update_telegram_support_group_api_v1_admin_integrations_telegram_support_group_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramSupportGroupUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_telegram_kampus_service_api_v1_admin_integrations_telegram_kampus_service_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramKampusServiceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_print_settings_api_v1_admin_print_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrintSettingsRead"];
+                };
+            };
+        };
+    };
+    update_print_settings_api_v1_admin_print_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrintSettingsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_users_api_v1_users_get: {
         parameters: {
             query?: {
@@ -4877,6 +5359,243 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_support_messages_api_v1_support_messages_get: {
+        parameters: {
+            query?: {
+                /** @description Номер страницы, с 1 */
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_SupportMessageRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_bots_api_v1_admin_group_notifier_bots_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    add_bot_api_v1_admin_group_notifier_bots_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    delete_bot_api_v1_admin_group_notifier_bots__bot_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_bot_api_v1_admin_group_notifier_bots__bot_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discover_api_v1_admin_group_notifier_bots__bot_id__discover_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_groups_api_v1_admin_group_notifier_groups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    add_group_api_v1_admin_group_notifier_groups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    delete_group_api_v1_admin_group_notifier_groups__group_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
             };
             /** @description Validation Error */
             422: {

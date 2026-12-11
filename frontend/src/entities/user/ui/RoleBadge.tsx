@@ -1,5 +1,6 @@
 import { Badge } from "@/shared/ui/badge";
 import { roleLabel } from "@/shared/config/roles";
+import { useT } from "@/shared/i18n/I18nContext";
 import type { UserRole } from "@/shared/api/model-types";
 
 /**
@@ -8,6 +9,7 @@ import type { UserRole } from "@/shared/api/model-types";
  * права), teacher/worker — мягкие семантические цвета.
  */
 export function RoleBadge({ role }: { role: UserRole }) {
+  const { lang } = useT();
   const variant = role === "admin" ? "default" : role === "teacher" ? "info" : "secondary";
-  return <Badge variant={variant}>{roleLabel(role)}</Badge>;
+  return <Badge variant={variant}>{roleLabel(role, lang)}</Badge>;
 }

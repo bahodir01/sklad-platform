@@ -83,6 +83,11 @@ class NotificationCreate(BaseModel):
     body_text: str = Field(min_length=1, description="Абзац-обращение бланка")
     division_name: str = Field(min_length=1, max_length=255, description="Bo‘linma nomi")
     comment: str | None = Field(default=None, description="Ehtiyojning asoslanishi")
+    # Шапка бланка. Не прислали — сервер подставит «Реквизиты бланков».
+    addressee_line1: str | None = Field(default=None, min_length=1, max_length=255)
+    addressee_line2: str | None = Field(default=None, min_length=1, max_length=255)
+    sender_line1: str | None = Field(default=None, min_length=1, max_length=255)
+    sender_line2: str | None = Field(default=None, min_length=1, max_length=255)
     items: list[NotificationItemCreate] = Field(min_length=1)
 
 
@@ -109,6 +114,10 @@ class NotificationUpdate(BaseModel):
     body_text: str | None = Field(default=None, min_length=1)
     division_name: str | None = Field(default=None, min_length=1, max_length=255)
     comment: str | None = None
+    addressee_line1: str | None = Field(default=None, min_length=1, max_length=255)
+    addressee_line2: str | None = Field(default=None, min_length=1, max_length=255)
+    sender_line1: str | None = Field(default=None, min_length=1, max_length=255)
+    sender_line2: str | None = Field(default=None, min_length=1, max_length=255)
     items: list[NotificationItemUpdate] | None = None
 
 
@@ -136,6 +145,10 @@ class NotificationRead(BaseModel):
     comment: str | None
     body_text: str
     division_name: str
+    addressee_line1: str
+    addressee_line2: str
+    sender_line1: str
+    sender_line2: str
     pdf_url: str | None
     created_at: dt.datetime
     items: list[NotificationItemRead] = []

@@ -26,7 +26,12 @@ from app.modules.documents.schemas import (
 from app.modules.documents.service import DocumentsService, _fmt
 from app.shared.enums import NotificationStatus
 from app.shared.pagination import Page, PageParamsDep
-from app.shared.pdf import build_org_context, html_to_pdf, render_template
+from app.shared.pdf import (
+    build_org_context,
+    html_to_pdf,
+    render_template,
+    with_notification_header,
+)
 
 router = APIRouter(tags=["documents"])
 
@@ -112,7 +117,7 @@ async def notification_pdf(
         for it in notif.items
     ]
     html = render_template(
-        "notification.html", {"n": notif, "items": items_ctx, "org": build_org_context()}
+        "notification.html", {"n": notif, "items": items_ctx, "org": with_notification_header(await build_org_context(session), notif)}
     )
 
     pdf = html_to_pdf(html)

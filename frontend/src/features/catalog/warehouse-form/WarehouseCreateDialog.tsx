@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from "@/shared/ui/dialog";
 import { applyApiError } from "@/shared/lib/apply-api-error";
+import { useT } from "@/shared/i18n/I18nContext";
 import { WarehouseFormFields } from "./WarehouseFormFields";
 import { toWarehouseCreate, warehouseFormSchema, type WarehouseFormValues } from "./warehouse.schema";
 
@@ -27,6 +28,7 @@ const EMPTY: WarehouseFormValues = {
 };
 
 export function WarehouseCreateDialog() {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const mutation = useCreateWarehouse();
   const form = useForm<WarehouseFormValues>({
@@ -37,7 +39,7 @@ export function WarehouseCreateDialog() {
   const onSubmit = (values: WarehouseFormValues) => {
     mutation.mutate(toWarehouseCreate(values), {
       onSuccess: () => {
-        toast.success("Склад создан");
+        toast.success(t("warehouseForm.created"));
         form.reset(EMPTY);
         setOpen(false);
       },
@@ -56,19 +58,19 @@ export function WarehouseCreateDialog() {
       <DialogTrigger asChild>
         <Button>
           <Plus />
-          Добавить склад
+          {t("warehouses.addBtn")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Новый склад</DialogTitle>
-          <DialogDescription>Заполните данные склада и сохраните.</DialogDescription>
+          <DialogTitle>{t("warehouseForm.createTitle")}</DialogTitle>
+          <DialogDescription>{t("warehouseForm.createDesc")}</DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <WarehouseFormFields form={form} mode="create" />
           <DialogFooter>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? "Сохранение…" : "Создать"}
+              {mutation.isPending ? t("common.saving") : t("common.create")}
             </Button>
           </DialogFooter>
         </form>

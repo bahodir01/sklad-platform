@@ -16,7 +16,6 @@
 from __future__ import annotations
 
 import datetime as dt
-import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
@@ -32,14 +31,14 @@ from app.modules.catalog.models import ExpenseCategory, Product, Warehouse
 from app.modules.issuance.models import Request
 from app.modules.issuance.schemas import RequestCreate, RequestItemCreate
 from app.modules.issuance.service import IssuanceService
+from app.modules.support.models import SupportMessage
 from app.shared.enums import CatalogStatus, UserRole
+from app.shared.phone import normalize_phone
 
-# спека15 §8 «Открытые мелочи»: привести к E.164 при сохранении. Telegram
-# отдаёт contact.phone_number обычно БЕЗ ведущего '+' (напр. "998901234567");
-# админ мог ввести с пробелами/скобками/00-префиксом в users.phone — приводим
-# оба источника к одному нормализованному виду перед сравнением.
-_PHONE_STRIP_RE = re.compile(r"[^\d+]")
-_PHONE_VALID_RE = re.compile(r"^\+\d{9,15}$")  # тот же формат, что ck_users_phone_format
+# спека15 §8 «Открытые мелочи»: normalize_phone теперь общая (app/shared/
+# phone.py) — её же использует UsersService при ручном вводе админом,
+# приводя оба источника (Telegram contact И ручной ввод в «Пользователях»)
+# к одному нормализованному виду перед сравнением/сохранением.
 
 ROLE_LABELS_RU: dict[UserRole, str] = {
     UserRole.admin: "администратор",
@@ -50,23 +49,6 @@ ROLE_LABELS_RU: dict[UserRole, str] = {
 
 def role_label(role: UserRole) -> str:
     return ROLE_LABELS_RU.get(role, role.value)
-
-
-def normalize_phone(raw: str) -> str | None:
-    """Сырой ввод (Telegram contact ИЛИ ручной набор) → ``^\\+\\d{9,15}$``.
-
-    ``None``, если после очистки формат всё равно не подходит (напр. пустая
-    строка, буквы, слишком короткий номер) — вызывающий код трактует это как
-    «номер не найден», не роняя диалог.
-    """
-    if not raw:
-        return None
-    cleaned = _PHONE_STRIP_RE.sub("", raw.strip())
-    if cleaned.startswith("00"):
-        cleaned = "+" + cleaned[2:]
-    elif not cleaned.startswith("+"):
-        cleaned = "+" + cleaned
-    return cleaned if _PHONE_VALID_RE.match(cleaned) else None
 
 
 def parse_positive_decimal(raw: str) -> Decimal | None:
@@ -212,8 +194,8 @@ async def submit_cash_expense(
 ) -> MoneyExpense:
     """Спека15 §4, шаг 6: ``CashService.create_expense`` с фото чека,
     скачанным ботом (байты, не HTTP multipart — тот же сервисный вызов, что
-    и веб-форма делает после загрузки файла). Касса определяется сервером по
-    ``user.category`` (SV-6) — бот её не выбирает и не передаёт."""
+    и веб-форма делает после загрузки файла). Касса единая — её берёт
+    сервер, бот её не выбирает и не передаёт."""
     service = CashService(session)
     payload = MoneyExpenseSubmission(
         expense_category_id=expense_category_id,
@@ -222,3 +204,41 @@ async def submit_cash_expense(
         date=date or dt.date.today(),
     )
     return await service.create_expense(user=user, payload=payload, receipt_bytes=receipt_bytes)
+
+
+# ══════════════════════ IT-поддержка (форвардинг в группу) ════════════
+# Не входит в спека15 — отдельная функция бота. Хендлер (handlers.py) сам
+# отправляет сообщение в группу через aiogram Bot ДО вызова этой функции —
+# здесь только запись факта пересылки (для обратной маршрутизации ответа,
+# см. app/modules/support/models.py).
+
+
+async def create_support_message(
+    session: AsyncSession, *, user_id: int, message_text: str, group_message_id: int
+) -> SupportMessage:
+    record = SupportMessage(
+        user_id=user_id, message_text=message_text, group_message_id=group_message_id
+    )
+    session.add(record)
+    await session.commit()
+    await session.refresh(record)
+    return record
+
+
+async def mark_support_message_replied(
+    session: AsyncSession, record: SupportMessage, *, reply_text: str
+) -> None:
+    """Кто-то в группе ответил (app/bot/handlers.py:support_group_reply) —
+    фиксируем для журнала (GET /admin/support-messages), уже ПОСЛЕ того, как
+    ответ реально доставлен автору (см. вызывающий код)."""
+    record.reply_text = reply_text
+    record.replied_at = dt.datetime.now(dt.UTC)
+    await session.commit()
+
+
+async def find_support_message_by_group_message_id(
+    session: AsyncSession, group_message_id: int
+) -> SupportMessage | None:
+    return await session.scalar(
+        select(SupportMessage).where(SupportMessage.group_message_id == group_message_id)
+    )

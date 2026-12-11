@@ -21,6 +21,7 @@ from app.core.security import (
 from app.modules.auth.models import User
 from app.modules.auth.repository import UserRepository
 from app.modules.auth.tokens import ConsumeResult, RefreshTokenStore
+from app.shared.enums import Language
 
 
 @dataclass(frozen=True)
@@ -104,6 +105,18 @@ class AuthService:
         family_id = str(payload.get("fam", ""))
         if family_id:
             await self._store.logout(family_id=family_id)
+
+    # ── Самообслуживание (вне спека15) ────────────────────────────────
+
+    async def update_my_language(self, user: User, language: Language) -> User:
+        """`PATCH /auth/me`: сотрудник меняет СЕБЕ язык интерфейса. Узкая
+        операция — в отличие от `UsersService.update` (admin, любые поля,
+        чужая учётка), здесь нет самозащиты/INV-9 проверок, потому что
+        меняется единственное поле, ни на что из этого не влияющее."""
+        user.language = language
+        await self._session.commit()
+        await self._session.refresh(user)
+        return user
 
     # ── Общее ───────────────────────────────────────────────────────
 

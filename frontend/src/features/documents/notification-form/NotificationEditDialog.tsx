@@ -23,7 +23,9 @@ import { useUpdateNotification } from "@/entities/notification/api/mutations";
 import type { NotificationUpdate } from "@/entities/notification/model/types";
 import { applyApiError } from "@/shared/lib/apply-api-error";
 import { formatQty } from "@/shared/lib/format";
-import { notificationSchema, type NotificationFormValues } from "./notification.schema";
+import { useT } from "@/shared/i18n/I18nContext";
+import { createNotificationSchema, type NotificationFormValues } from "./notification.schema";
+import { EMPTY_HEADER, NotificationHeaderFields } from "./NotificationHeaderFields";
 
 interface NotificationEditDialogProps {
   id: number | null;
@@ -45,8 +47,10 @@ interface NotificationEditDialogProps {
  * Ошибку сервера (напр. «нельзя ниже купленного») показываем тостером.
  */
 export function NotificationEditDialog({ id, onClose }: NotificationEditDialogProps) {
+  const { t } = useT();
   const { data, isLoading, isError } = useNotification(id);
   const update = useUpdateNotification();
+  const notificationSchema = useMemo(() => createNotificationSchema(t), [t]);
 
   const form = useForm<NotificationFormValues>({
     resolver: zodResolver(notificationSchema),
@@ -56,6 +60,7 @@ export function NotificationEditDialog({ id, onClose }: NotificationEditDialogPr
       division_name: "",
       body_text: "",
       comment: "",
+      ...EMPTY_HEADER,
       items: [],
     },
   });
@@ -92,6 +97,10 @@ export function NotificationEditDialog({ id, onClose }: NotificationEditDialogPr
       division_name: data.division_name,
       body_text: data.body_text,
       comment: data.comment ?? "",
+      addressee_line1: data.addressee_line1,
+      addressee_line2: data.addressee_line2,
+      sender_line1: data.sender_line1,
+      sender_line2: data.sender_line2,
       items: data.items.map((it) => ({
         product_id: it.product_id,
         qty_requested: Number(it.qty_requested),
@@ -116,12 +125,20 @@ export function NotificationEditDialog({ id, onClose }: NotificationEditDialogPr
           body_text: values.body_text,
           division_name: values.division_name,
           comment: values.comment?.trim() ? values.comment.trim() : null,
+          addressee_line1: values.addressee_line1,
+          addressee_line2: values.addressee_line2,
+          sender_line1: values.sender_line1,
+          sender_line2: values.sender_line2,
           items: mappedItems,
         }
       : {
           body_text: values.body_text,
           division_name: values.division_name,
           comment: values.comment?.trim() ? values.comment.trim() : null,
+          addressee_line1: values.addressee_line1,
+          addressee_line2: values.addressee_line2,
+          sender_line1: values.sender_line1,
+          sender_line2: values.sender_line2,
           items: mappedItems,
         };
 
@@ -129,7 +146,7 @@ export function NotificationEditDialog({ id, onClose }: NotificationEditDialogPr
       { id, body: payload },
       {
         onSuccess: (n) => {
-          toast.success(`Уведомление ${n.number} сохранено`);
+          toast.success(t("notificationForm.saved", { number: n.number }));
           onClose();
         },
         onError: (e) => applyApiError(e, form.setError),
@@ -143,11 +160,10 @@ export function NotificationEditDialog({ id, onClose }: NotificationEditDialogPr
     <Dialog open={id != null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{data ? `Редактирование ${data.number}` : "Редактирование уведомления"}</DialogTitle>
+          <DialogTitle>{data ? t("notificationForm.editTitle", { number: data.number }) : t("notificationForm.editTitleGeneric")}</DialogTitle>
           {isInProgress ? (
             <DialogDescription>
-              Уведомление в работе: можно добавлять позиции, увеличивать количество и править тексты.
-              Склад, дату, а также строки с приобретениями изменить нельзя.
+              {t("notificationForm.editInProgressDesc")}
             </DialogDescription>
           ) : null}
         </DialogHeader>
@@ -159,21 +175,21 @@ export function NotificationEditDialog({ id, onClose }: NotificationEditDialogPr
           </div>
         ) : isError || !data ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            Не удалось загрузить уведомление.
+            {t("notificationForm.loadError")}
           </p>
         ) : !canEdit ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            Закрытое уведомление редактировать нельзя.
+            {t("notificationForm.closedNoEdit")}
           </p>
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField
                 id="date"
-                label="Дата"
+                label={t("notificationForm.date")}
                 required
                 error={errors.date?.message}
-                description={isInProgress ? "Нельзя изменить у уведомления в работе." : undefined}
+                description={isInProgress ? t("notificationForm.dateDisabledDesc") : undefined}
               >
                 {(aria) => <Input {...aria} type="date" {...register("date")} disabled={isInProgress} />}
               </FormField>
@@ -184,10 +200,10 @@ export function NotificationEditDialog({ id, onClose }: NotificationEditDialogPr
                 render={({ field }) => (
                   <FormField
                     id="warehouse_id"
-                    label="Склад назначения"
+                    label={t("notificationForm.warehouse")}
                     required
                     error={errors.warehouse_id?.message}
-                    description={isInProgress ? "Нельзя изменить у уведомления в работе." : undefined}
+                    description={isInProgress ? t("notificationForm.dateDisabledDesc") : undefined}
                   >
                     {(aria) => (
                       <WarehouseSelect
@@ -195,7 +211,7 @@ export function NotificationEditDialog({ id, onClose }: NotificationEditDialogPr
                         value={field.value}
                         onChange={field.onChange}
                         aria={aria}
-                        placeholder="Склад поступления"
+                        placeholder={t("notificationForm.warehousePlaceholder")}
                         disabled={isInProgress}
                       />
                     )}
@@ -206,7 +222,7 @@ export function NotificationEditDialog({ id, onClose }: NotificationEditDialogPr
 
             <FormField
               id="division_name"
-              label="Наименование подразделения"
+              label={t("notificationForm.division")}
               required
               error={errors.division_name?.message}
             >
@@ -215,26 +231,28 @@ export function NotificationEditDialog({ id, onClose }: NotificationEditDialogPr
 
             <FormField
               id="body_text"
-              label="Текст обращения"
+              label={t("notificationForm.bodyText")}
               required
               error={errors.body_text?.message}
-              description="Абзац-обращение бланка BILDIRISHNOMA (Sizdan… so‘rayman)."
+              description={t("notificationForm.bodyTextDesc")}
             >
               {(aria) => <Textarea {...aria} {...register("body_text")} rows={3} />}
             </FormField>
 
             <FormField
               id="comment"
-              label="Комментарий (обоснование)"
+              label={t("notificationForm.comment")}
               error={errors.comment?.message}
-              description="Печатается на бланке как «Ehtiyojning asoslanishi». Необязательно."
+              description={t("notificationForm.commentDesc")}
             >
               {(aria) => <Textarea {...aria} {...register("comment")} rows={2} />}
             </FormField>
 
+            <NotificationHeaderFields register={register} errors={errors} />
+
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Позиции</span>
+                <span className="text-sm font-medium">{t("notificationForm.itemsLabel")}</span>
                 <Button
                   type="button"
                   variant="outline"
@@ -242,7 +260,7 @@ export function NotificationEditDialog({ id, onClose }: NotificationEditDialogPr
                   onClick={() => append({ product_id: undefined, qty_requested: undefined } as never)}
                 >
                   <Plus className="h-4 w-4" />
-                  Добавить
+                  {t("notificationForm.addRow")}
                 </Button>
               </div>
 
@@ -272,7 +290,7 @@ export function NotificationEditDialog({ id, onClose }: NotificationEditDialogPr
                           render={({ field }) => (
                             <FormField
                               id={`items.${i}.product_id`}
-                              label="Товар"
+                              label={t("notificationForm.product")}
                               required
                               error={errors.items?.[i]?.product_id?.message}
                             >
@@ -292,11 +310,11 @@ export function NotificationEditDialog({ id, onClose }: NotificationEditDialogPr
                       <div className="w-32">
                         <FormField
                           id={`items.${i}.qty_requested`}
-                          label="Кол-во"
+                          label={t("notificationForm.qty")}
                           required
                           error={errors.items?.[i]?.qty_requested?.message}
                           description={
-                            locked ? `Приобретено: ${formatQty(purchased)}` : undefined
+                            locked ? t("notificationForm.purchased", { qty: formatQty(purchased) }) : undefined
                           }
                         >
                           {(aria) => (
@@ -313,8 +331,8 @@ export function NotificationEditDialog({ id, onClose }: NotificationEditDialogPr
                       {locked ? (
                         <span
                           className="mt-8 inline-flex h-9 w-9 items-center justify-center text-muted-foreground"
-                          title="Есть приобретения: строку удалить нельзя"
-                          aria-label="Есть приобретения: строку удалить нельзя"
+                          title={t("notificationForm.hasAcquisitionsTitle")}
+                          aria-label={t("notificationForm.hasAcquisitionsTitle")}
                         >
                           <Lock className="h-4 w-4" />
                         </span>
@@ -326,7 +344,7 @@ export function NotificationEditDialog({ id, onClose }: NotificationEditDialogPr
                           className="mt-6"
                           onClick={() => remove(i)}
                           disabled={fields.length <= 1}
-                          aria-label="Удалить позицию"
+                          aria-label={t("notificationForm.removeItem")}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -339,10 +357,10 @@ export function NotificationEditDialog({ id, onClose }: NotificationEditDialogPr
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose} disabled={update.isPending}>
-                Отмена
+                {t("common.cancel")}
               </Button>
               <Button type="submit" disabled={update.isPending}>
-                {update.isPending ? "Сохранение…" : "Сохранить"}
+                {update.isPending ? t("common.saving") : t("common.save")}
               </Button>
             </DialogFooter>
           </form>

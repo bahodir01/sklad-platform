@@ -3,7 +3,7 @@
   GET /reports/balances    — §8.1.1 остатки в реальном времени (AP-10)
   GET /reports/unpurchased — §8.1.2 недокупленное по уведомлениям (AP-6)
   GET /reports/movements   — §8.1.3 история движений, keyset (AP-5)
-  GET /reports/cashflow    — §8.2   ДДС, фильтр по категории обязателен (AP-8)
+  GET /reports/cashflow    — §8.2   ДДС по единой кассе, категория — необязательный фильтр
 
 Каждый отчёт: ?format=json|xlsx|pdf (ТЗ §8.1.1/§8.2). json — типизированный
 ответ; xlsx/pdf — файл, сгенерированный из тех же данных (exporters.export_table).
@@ -155,11 +155,12 @@ async def report_movements(
 # ══════════════════════ §8.2 ДДС (AP-8) ═════════════════════════════
 
 
-@router.get("/reports/cashflow", response_model=None, summary="ДДС — фильтр по категории обязателен (AP-8)")
+@router.get("/reports/cashflow", response_model=None, summary="ДДС по единой кассе")
 async def report_cashflow(
     params: PageParamsDep,
-    # §8.2/AP-8: фильтр по категории ОБЯЗАТЕЛЕН (teacher|worker) → касса категории.
-    category: Annotated[UserCategory, Query(description="Категория/касса, ОБЯЗАТЕЛЬНО")],
+    category: Annotated[
+        UserCategory | None, Query(description="Категория сотрудника (фильтр расходов)")
+    ] = None,
     expense_category_id: Annotated[int | None, Query(ge=1, description="Вид расхода денег")] = None,
     employee_id: Annotated[int | None, Query(ge=1, description="Сотрудник")] = None,
     date_from: Annotated[dt.date | None, Query()] = None,

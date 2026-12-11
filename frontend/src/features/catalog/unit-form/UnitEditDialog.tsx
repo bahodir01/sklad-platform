@@ -16,6 +16,7 @@ import {
   DialogTrigger,
 } from "@/shared/ui/dialog";
 import { applyApiError } from "@/shared/lib/apply-api-error";
+import { useT } from "@/shared/i18n/I18nContext";
 import { UnitFormFields } from "./UnitFormFields";
 import { toUnitUpdate, unitFormSchema, type UnitFormValues } from "./unit.schema";
 
@@ -24,6 +25,7 @@ import { toUnitUpdate, unitFormSchema, type UnitFormValues } from "./unit.schema
  * строки таблицы (§8.1); догрузка не нужна.
  */
 export function UnitEditDialog({ row }: { row: Unit }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const mutation = useUpdateUnit();
   const form = useForm<UnitFormValues>({
@@ -36,7 +38,7 @@ export function UnitEditDialog({ row }: { row: Unit }) {
       { id: row.id, body: toUnitUpdate(values) },
       {
         onSuccess: () => {
-          toast.success("Изменения сохранены");
+          toast.success(t("unitForm.saved"));
           setOpen(false);
         },
         onError: (error) => applyApiError(error, form.setError),
@@ -53,21 +55,21 @@ export function UnitEditDialog({ row }: { row: Unit }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={`Изменить ЕИ ${row.code}`}>
+        <Button variant="ghost" size="sm" aria-label={t("unitForm.editAria", { code: row.code })}>
           <Pencil />
-          Изменить
+          {t("unitForm.editLabel")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Единица измерения: {row.code}</DialogTitle>
-          <DialogDescription>Измените данные и сохраните.</DialogDescription>
+          <DialogTitle>{t("unitForm.editTitle", { code: row.code })}</DialogTitle>
+          <DialogDescription>{t("unitForm.editDesc")}</DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <UnitFormFields form={form} mode="update" />
           <DialogFooter>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? "Сохранение…" : "Сохранить"}
+              {mutation.isPending ? t("common.saving") : t("common.save")}
             </Button>
           </DialogFooter>
         </form>

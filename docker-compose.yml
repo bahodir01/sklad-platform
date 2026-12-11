@@ -41,6 +41,9 @@ services:
       # (Telegram-токен, ключ ИИ-поиска) — ОБЯЗАН совпадать с сервисом bot
       # ниже, оба расшифровывают один и тот же integration_settings.secret_encrypted.
       INTEGRATION_SECRET_KEY: ${INTEGRATION_SECRET_KEY:-dev-integration-secret-change-me-in-production-32b}
+      # Экран «Рассылка в группы»: api проксирует к сервису notifier.
+      NOTIFIER_URL: http://notifier:8090
+      NOTIFIER_ADMIN_TOKEN: ${NOTIFIER_ADMIN_TOKEN:-dev-notifier-token-change-me}
       ENVIRONMENT: dev
       DEBUG: "true"
       # В dev фронт ходит по http://localhost — Secure-cookie браузер бы не отдал.
@@ -153,6 +156,21 @@ services:
     command: python -m app.bot.main
     restart: unless-stopped
 
+  # ── Рассылка в Telegram-группы (notifier/) ────────────────────────────
+  # АВТОНОМНЫЙ сервис: свой образ, свой код, НЕ связан ни с ботом выше, ни с
+  # PostgreSQL/Redis (нет depends_on). Боты и группы добавляются динамически
+  # через веб-панель http://localhost:8095 (NOTIFIER_PORT) и хранятся в JSON на томе notifierdata.
+  notifier:
+    build:
+      context: ./notifier
+    environment:
+      NOTIFIER_ADMIN_TOKEN: ${NOTIFIER_ADMIN_TOKEN:-dev-notifier-token-change-me}
+    ports:
+      - "${NOTIFIER_PORT:-8095}:8090"
+    volumes:
+      - notifierdata:/data
+    restart: unless-stopped
+
   db:
     image: postgres:16-alpine
     environment:
@@ -232,3 +250,4 @@ volumes:
   pgdata:
   redisdata:
   miniodata:
+  notifierdata:

@@ -1,34 +1,43 @@
 import { z } from "zod";
+import type { TranslationKey } from "@/shared/i18n/translations";
 
 /**
  * Схема перемещения (TransferCreate контракта, admin, §6.3). Источник → получатель
  * + строки. number/author_id — сервер; проводка делает две записи ledger (SV-3).
  * Склад-получатель обязан отличаться от источника (иначе перемещение бессмысленно
  * и его отверг бы сервер).
+ *
+ * Фабрика (вне спека15): кастомные сообщения переводимые → схему нужно строить
+ * заново при смене языка (useMemo в странице), а не один раз при импорте модуля.
  */
-export const transferItemSchema = z.object({
-  product_id: z.number({ invalid_type_error: "Выберите товар" }).int().positive("Выберите товар"),
-  qty: z.coerce
-    .number({ invalid_type_error: "Введите количество" })
-    .positive("Количество должно быть больше 0"),
-});
-
-export const transferSchema = z
-  .object({
-    date: z.string().min(1, "Укажите дату"),
-    from_warehouse_id: z
-      .number({ invalid_type_error: "Выберите склад" })
+export function createTransferSchema(t: (key: TranslationKey) => string) {
+  const transferItemSchema = z.object({
+    product_id: z
+      .number({ invalid_type_error: t("transferForm.err.selectProduct") })
       .int()
-      .positive("Выберите склад-источник"),
-    to_warehouse_id: z
-      .number({ invalid_type_error: "Выберите склад" })
-      .int()
-      .positive("Выберите склад-получатель"),
-    items: z.array(transferItemSchema).min(1, "Добавьте хотя бы одну позицию"),
-  })
-  .refine((v) => v.from_warehouse_id !== v.to_warehouse_id, {
-    message: "Склад-получатель должен отличаться от источника",
-    path: ["to_warehouse_id"],
+      .positive(t("transferForm.err.selectProduct")),
+    qty: z.coerce
+      .number({ invalid_type_error: t("transferForm.err.enterQty") })
+      .positive(t("transferForm.err.qtyPositive")),
   });
 
-export type TransferFormValues = z.infer<typeof transferSchema>;
+  return z
+    .object({
+      date: z.string().min(1, t("transferForm.err.enterDate")),
+      from_warehouse_id: z
+        .number({ invalid_type_error: t("transferForm.err.selectWarehouse") })
+        .int()
+        .positive(t("transferForm.err.selectFromWarehouse")),
+      to_warehouse_id: z
+        .number({ invalid_type_error: t("transferForm.err.selectWarehouse") })
+        .int()
+        .positive(t("transferForm.err.selectToWarehouse")),
+      items: z.array(transferItemSchema).min(1, t("transferForm.err.addItem")),
+    })
+    .refine((v) => v.from_warehouse_id !== v.to_warehouse_id, {
+      message: t("transferForm.err.differentWarehouse"),
+      path: ["to_warehouse_id"],
+    });
+}
+
+export type TransferFormValues = z.infer<ReturnType<typeof createTransferSchema>>;

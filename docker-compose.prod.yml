@@ -1,0 +1,172 @@
+# PROD-окружение (сервер). Запуск:
+#   cp .env.prod.example .env      # заполнить секреты
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Отличия от dev (docker-compose.yml):
+#  - есть сервис web: собранный фронтенд + nginx, проксирует /api → api;
+#  - наружу открыт ТОЛЬКО web (WEB_PORT, по умолчанию 80); БД/Redis/MinIO/api
+#    доступны лишь внутри docker-сети;
+#  - нет томов с исходниками и --reload, api работает на gunicorn;
+#  - секреты обязательны (берутся из .env), без dev-значений по умолчанию.
+
+name: sklad
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql+asyncpg://sklad:${POSTGRES_PASSWORD:-sklad}@db:5432/sklad
+  REDIS_URL: redis://redis:6379/0
+  CELERY_BROKER_URL: redis://redis:6379/1
+  CELERY_RESULT_BACKEND: redis://redis:6379/2
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET .env da berilmagan}
+  INTEGRATION_SECRET_KEY: ${INTEGRATION_SECRET_KEY:?INTEGRATION_SECRET_KEY .env da berilmagan}
+  ENVIRONMENT: prod
+  DEBUG: "false"
+  S3_ENDPOINT_URL: http://minio:9000
+  S3_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+  S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD .env da berilmagan}
+
+x-backend-deps: &backend-deps
+  db:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  minio:
+    condition: service_healthy
+
+services:
+  web:
+    build:
+      context: ./frontend
+    depends_on:
+      - api
+    ports:
+      - "${WEB_PORT:-80}:80"
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./backend
+    depends_on: *backend-deps
+    environment:
+      <<: *backend-env
+      NOTIFIER_URL: http://notifier:8090
+      NOTIFIER_ADMIN_TOKEN: ${NOTIFIER_ADMIN_TOKEN:?NOTIFIER_ADMIN_TOKEN .env da berilmagan}
+      # true — только если сайт открыт по HTTPS; по http браузер не сохранит
+      # Secure-cookie и после 15 минут будет разлогинивать.
+      REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-false}
+      # Фронт и api — один origin через nginx, CORS не нужен.
+      CORS_ORIGINS: '[]'
+    command: >-
+      sh -c "alembic upgrade head && gunicorn app.main:app -k uvicorn.workers.UvicornWorker -w ${API_WORKERS:-2} -b 0.0.0.0:8000 --timeout 120"
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ./backend
+    depends_on: *backend-deps
+    environment: *backend-env
+    command: celery -A app.tasks.celery_app:celery_app worker --loglevel=INFO --concurrency=2
+    # В образе healthcheck curl'ит :8000 — у этого сервиса HTTP нет.
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
+  beat:
+    build:
+      context: ./backend
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment: *backend-env
+    command: celery -A app.tasks.celery_app:celery_app beat --loglevel=INFO --schedule /tmp/celerybeat-schedule
+    # В образе healthcheck curl'ит :8000 — у этого сервиса HTTP нет.
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
+  bot:
+    build:
+      context: ./backend
+    depends_on: *backend-deps
+    environment: *backend-env
+    command: python -m app.bot.main
+    # В образе healthcheck curl'ит :8000 — у этого сервиса HTTP нет.
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
+  notifier:
+    build:
+      context: ./notifier
+    environment:
+      NOTIFIER_ADMIN_TOKEN: ${NOTIFIER_ADMIN_TOKEN:?NOTIFIER_ADMIN_TOKEN .env da berilmagan}
+    volumes:
+      - notifierdata:/data
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sklad
+      # Применяется только при ПЕРВОМ создании тома pgdata.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sklad}
+      POSTGRES_DB: sklad
+      POSTGRES_INITDB_ARGS: "--locale=C.UTF-8 --encoding=UTF8"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sklad -d sklad"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD .env da berilmagan}
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD &&
+      mc mb --ignore-existing local/receipts &&
+      mc mb --ignore-existing local/documents &&
+      mc anonymous set none local/receipts &&
+      mc anonymous set none local/documents
+      "
+    restart: "no"
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:
+  notifierdata:

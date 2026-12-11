@@ -6,6 +6,7 @@ import { logout } from "@/entities/session/api/auth-api";
 import { tokenStore } from "@/entities/session/model/token-store";
 import { useSessionStore } from "@/entities/session/model/session-store";
 import { ROUTES } from "@/shared/config/routes";
+import { useT } from "@/shared/i18n/I18nContext";
 import { Button } from "@/shared/ui/button";
 
 /**
@@ -14,6 +15,7 @@ import { Button } from "@/shared/ui/button";
  * браузере увидит справочники и ФИО предыдущего из кэша Query.
  */
 export function LogoutButton() {
+  const { t } = useT();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const setStatus = useSessionStore((s) => s.setStatus);
@@ -36,7 +38,7 @@ export function LogoutButton() {
   return (
     <Button variant="ghost" size="sm" onClick={handleLogout} disabled={pending}>
       <LogOut />
-      Выйти
+      {t("common.logout")}
     </Button>
   );
 }

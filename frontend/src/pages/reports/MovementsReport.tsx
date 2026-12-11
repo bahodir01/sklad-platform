@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useMovementsReport } from "@/entities/report/api/queries";
-import { MOVEMENT_DOC_LABEL, type MovementReportRow, type MovementDocType } from "@/entities/report/model/types";
+import { movementDocLabel, type MovementReportRow, type MovementDocType } from "@/entities/report/model/types";
 import { DataTable, type Column } from "@/shared/ui/data-table";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { formatDateTime, formatQty } from "@/shared/lib/format";
+import { useT } from "@/shared/i18n/I18nContext";
 import { ExportButtons } from "./ExportButtons";
 
 const ALL = "__all__";
@@ -17,6 +18,7 @@ const LIMIT = 50;
  * (offset запрещён на длинной истории). Экспорт отдаёт весь отфильтрованный набор.
  */
 export function MovementsReport() {
+  const { t } = useT();
   const [docType, setDocType] = useState<MovementDocType | undefined>(undefined);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -37,13 +39,13 @@ export function MovementsReport() {
   }
 
   const columns: Column<MovementReportRow>[] = [
-    { key: "date", header: "Дата/время", render: (r) => formatDateTime(r.created_at) },
-    { key: "doc", header: "Документ", render: (r) => r.doc_type_label },
-    { key: "product", header: "Товар", render: (r) => r.product_name },
-    { key: "warehouse", header: "Склад", render: (r) => r.warehouse_code },
+    { key: "date", header: t("movementsReport.col.date"), render: (r) => formatDateTime(r.created_at) },
+    { key: "doc", header: t("movementsReport.col.doc"), render: (r) => r.doc_type_label },
+    { key: "product", header: t("movementsReport.col.product"), render: (r) => r.product_name },
+    { key: "warehouse", header: t("movementsReport.col.warehouse"), render: (r) => r.warehouse_code },
     {
       key: "qty",
-      header: "Кол-во",
+      header: t("movementsReport.col.qty"),
       align: "right",
       render: (r) => {
         const n = Number(r.qty);
@@ -63,7 +65,7 @@ export function MovementsReport() {
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <Label htmlFor="mv-type" className="text-muted-foreground">
-              Тип документа
+              {t("movementsReport.docType")}
             </Label>
             <Select
               value={docType ?? ALL}
@@ -76,16 +78,16 @@ export function MovementsReport() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>Все</SelectItem>
-                <SelectItem value="acquisition">{MOVEMENT_DOC_LABEL.acquisition}</SelectItem>
-                <SelectItem value="transfer">{MOVEMENT_DOC_LABEL.transfer}</SelectItem>
-                <SelectItem value="writeoff">{MOVEMENT_DOC_LABEL.writeoff}</SelectItem>
+                <SelectItem value={ALL}>{t("filter.all")}</SelectItem>
+                <SelectItem value="acquisition">{movementDocLabel("acquisition", t)}</SelectItem>
+                <SelectItem value="transfer">{movementDocLabel("transfer", t)}</SelectItem>
+                <SelectItem value="writeoff">{movementDocLabel("writeoff", t)}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div>
             <Label htmlFor="mv-from" className="text-muted-foreground">
-              Дата с
+              {t("movementsReport.dateFrom")}
             </Label>
             <Input
               id="mv-from"
@@ -100,7 +102,7 @@ export function MovementsReport() {
           </div>
           <div>
             <Label htmlFor="mv-to" className="text-muted-foreground">
-              Дата по
+              {t("movementsReport.dateTo")}
             </Label>
             <Input
               id="mv-to"
@@ -119,14 +121,14 @@ export function MovementsReport() {
 
       <div className="rounded-lg border">
         <DataTable
-          caption="История движений товара"
+          caption={t("movementsReport.caption")}
           columns={columns}
           rows={data?.items ?? []}
           rowKey={(r) => r.id}
           isLoading={query.isLoading}
           isError={query.isError}
           onRetry={() => query.refetch()}
-          emptyText="Движений за период нет"
+          emptyText={t("movementsReport.empty")}
         />
       </div>
 
@@ -144,7 +146,7 @@ export function MovementsReport() {
             });
           }}
         >
-          Назад
+          {t("movementsReport.back")}
         </Button>
         <Button
           variant="outline"
@@ -155,7 +157,7 @@ export function MovementsReport() {
             setCursor(data?.next_cursor ?? undefined);
           }}
         >
-          Дальше
+          {t("movementsReport.next")}
         </Button>
       </div>
     </div>

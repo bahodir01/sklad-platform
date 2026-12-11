@@ -32,8 +32,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
 from app.core.security import require_admin
-from app.modules.admin.schemas import IntegrationRead, IntegrationUpdate
-from app.modules.admin.service import IntegrationService
+from app.modules.admin.schemas import (
+    IntegrationRead,
+    IntegrationUpdate,
+    PrintSettingsRead,
+    PrintSettingsUpdate,
+    TelegramKampusServiceUpdate,
+    TelegramSupportGroupUpdate,
+)
+from app.modules.admin.service import IntegrationService, PrintSettingsService
 from app.modules.auth.models import User
 
 router = APIRouter(tags=["admin"], dependencies=[Depends(require_admin)])
@@ -173,3 +180,72 @@ async def disable_integration(
     session: AsyncSession = Depends(get_session),
 ) -> IntegrationRead:
     return await IntegrationService(session).disable(kind, admin_id=user.id)
+
+
+@router.put(
+    "/admin/integrations/telegram/support-group",
+    response_model=IntegrationRead,
+    summary=(
+        "IT-поддержка бота (вне спека15): chat_id служебной группы для "
+        "форвардинга обращений учителей/работников. Не секрет — сохраняется "
+        "как есть, без проверки токеном (группу проверить нечем без реальной "
+        "отправки)."
+    ),
+)
+async def update_telegram_support_group(
+    payload: TelegramSupportGroupUpdate,
+    user: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_session),
+) -> IntegrationRead:
+    return await IntegrationService(session).update_support_group_chat_id(
+        payload.chat_id, admin_id=user.id
+    )
+
+
+@router.put(
+    "/admin/integrations/telegram/kampus-service",
+    response_model=IntegrationRead,
+    summary=(
+        "Кнопка «Kampus service» в меню бота: ссылка на отдельный бот "
+        "(@username или https://t.me/…). Пусто — убрать кнопку."
+    ),
+)
+async def update_telegram_kampus_service(
+    payload: TelegramKampusServiceUpdate,
+    user: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_session),
+) -> IntegrationRead:
+    return await IntegrationService(session).update_kampus_service_link(
+        payload.link, admin_id=user.id
+    )
+
+
+# ══════════════════════ Реквизиты бланков (print_settings) ══════════════
+# Шапка «кому / от кого» и подпись печатных бланков (уведомление, расход,
+# пачка на подпись). Изменения действуют со следующей печати, без рестарта.
+
+
+@router.get(
+    "/admin/print-settings",
+    response_model=PrintSettingsRead,
+    summary="Реквизиты бланков: шапка и подпись",
+)
+async def get_print_settings(
+    _admin: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_session),
+) -> PrintSettingsRead:
+    return PrintSettingsRead.model_validate(await PrintSettingsService(session).get())
+
+
+@router.put(
+    "/admin/print-settings",
+    response_model=PrintSettingsRead,
+    summary="Изменить реквизиты бланков (действуют со следующей печати)",
+)
+async def update_print_settings(
+    payload: PrintSettingsUpdate,
+    user: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_session),
+) -> PrintSettingsRead:
+    ps = await PrintSettingsService(session).update(payload, admin_id=user.id)
+    return PrintSettingsRead.model_validate(ps)

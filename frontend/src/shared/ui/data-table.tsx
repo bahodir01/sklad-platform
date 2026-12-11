@@ -3,6 +3,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { Skeleton } from "./skeleton";
 import { Button } from "./button";
 import { Checkbox } from "./checkbox";
+import { useT } from "@/shared/i18n/I18nContext";
 
 export interface Column<T> {
   /** Ключ для React и заголовка. */
@@ -54,7 +55,7 @@ export function DataTable<T>({
   isError,
   onRetry,
   rowActions,
-  emptyText = "Записей нет",
+  emptyText,
   emptyAction,
   skeletonRows = 6,
   selectedKeys,
@@ -62,6 +63,8 @@ export function DataTable<T>({
   onToggleAll,
   isRowSelectable,
 }: DataTableProps<T>) {
+  const { t } = useT();
+  const resolvedEmptyText = emptyText ?? t("dataTable.empty");
   const selectable = selectedKeys !== undefined;
   const colCount = columns.length + (rowActions ? 1 : 0) + (selectable ? 1 : 0);
 
@@ -89,7 +92,7 @@ export function DataTable<T>({
                 checked={allChecked}
                 onCheckedChange={(v) => onToggleAll?.(v === true)}
                 disabled={selectableRows.length === 0}
-                aria-label="Выбрать все строки"
+                aria-label={t("dataTable.selectAll")}
               />
             </TableHead>
           ) : null}
@@ -100,7 +103,7 @@ export function DataTable<T>({
           ))}
           {rowActions ? (
             <TableHead className="text-right">
-              <span className="sr-only">Действия</span>
+              <span className="sr-only">{t("dataTable.actions")}</span>
             </TableHead>
           ) : null}
         </TableRow>
@@ -120,11 +123,11 @@ export function DataTable<T>({
           <TableRow>
             <TableCell colSpan={colCount} className="py-10 text-center">
               <p className="mb-3 text-sm text-muted-foreground">
-                Не удалось загрузить данные.
+                {t("dataTable.loadError")}
               </p>
               {onRetry ? (
                 <Button variant="outline" size="sm" onClick={onRetry}>
-                  Повторить
+                  {t("common.retry")}
                 </Button>
               ) : null}
             </TableCell>
@@ -132,7 +135,7 @@ export function DataTable<T>({
         ) : rows.length === 0 ? (
           <TableRow>
             <TableCell colSpan={colCount} className="py-10 text-center">
-              <p className="mb-3 text-sm text-muted-foreground">{emptyText}</p>
+              <p className="mb-3 text-sm text-muted-foreground">{resolvedEmptyText}</p>
               {emptyAction}
             </TableCell>
           </TableRow>
@@ -147,7 +150,7 @@ export function DataTable<T>({
                     checked={selectedKeys!.has(rowKey(row))}
                     onCheckedChange={() => onToggleRow?.(row)}
                     disabled={!canSelect}
-                    aria-label="Выбрать строку"
+                    aria-label={t("dataTable.selectRow")}
                   />
                 </TableCell>
               ) : null}

@@ -20,6 +20,7 @@ import {
   DialogTrigger,
 } from "@/shared/ui/dialog";
 import { applyApiError } from "@/shared/lib/apply-api-error";
+import { useT } from "@/shared/i18n/I18nContext";
 import { productUpdateSchema, toProductUpdate, type ProductUpdateValues } from "./product.schema";
 
 /**
@@ -28,6 +29,7 @@ import { productUpdateSchema, toProductUpdate, type ProductUpdateValues } from "
  * разблокировки нет. status и остальные update-поля редактируются.
  */
 export function ProductEditDialog({ row }: { row: Product }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const mutation = useUpdateProduct();
   const units = useUnitsForResolve();
@@ -44,7 +46,7 @@ export function ProductEditDialog({ row }: { row: Product }) {
       { id: row.id, body: toProductUpdate(values) },
       {
         onSuccess: () => {
-          toast.success("Изменения сохранены");
+          toast.success(t("common.changesSaved"));
           setOpen(false);
         },
         onError: (error) => applyApiError(error, form.setError),
@@ -61,30 +63,30 @@ export function ProductEditDialog({ row }: { row: Product }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={`Изменить товар ${row.name}`}>
+        <Button variant="ghost" size="sm" aria-label={t("productForm.editAria", { name: row.name })}>
           <Pencil />
-          Изменить
+          {t("common.edit")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Товар</DialogTitle>
-          <DialogDescription>Измените данные товара и сохраните.</DialogDescription>
+          <DialogTitle>{t("productForm.editTitle")}</DialogTitle>
+          <DialogDescription>{t("productForm.editDesc")}</DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          <FormField id="name" label="Номенклатура" required error={form.formState.errors.name?.message}>
+          <FormField id="name" label={t("productField.name")} required error={form.formState.errors.name?.message}>
             {(aria) => <Input {...aria} {...form.register("name")} maxLength={255} autoFocus />}
           </FormField>
 
           {/* ЕИ — статикой: api.update=false, поля в форме нет (§8.2, К-E). */}
           <div className="space-y-1.5">
-            <p className="text-sm font-medium leading-none">Единица измерения</p>
+            <p className="text-sm font-medium leading-none">{t("productField.unitId")}</p>
             <p className="text-sm text-muted-foreground">
-              {unitLabel} <span className="italic">(после создания не меняется)</span>
+              {unitLabel} <span className="italic">{t("productForm.unitStatic")}</span>
             </p>
           </div>
 
-          <FormField id="sku" label="Артикул" error={form.formState.errors.sku?.message}>
+          <FormField id="sku" label={t("productField.sku")} error={form.formState.errors.sku?.message}>
             {(aria) => <Input {...aria} {...form.register("sku")} maxLength={64} />}
           </FormField>
 
@@ -92,7 +94,7 @@ export function ProductEditDialog({ row }: { row: Product }) {
             control={form.control}
             name="status"
             render={({ field }) => (
-              <FormField id="status" label="Статус" error={form.formState.errors.status?.message}>
+              <FormField id="status" label={t("productField.status")} error={form.formState.errors.status?.message}>
                 {(aria) => (
                   <StatusSelect value={field.value} onChange={field.onChange} aria={aria} />
                 )}
@@ -102,7 +104,7 @@ export function ProductEditDialog({ row }: { row: Product }) {
 
           <DialogFooter>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? "Сохранение…" : "Сохранить"}
+              {mutation.isPending ? t("common.saving") : t("common.save")}
             </Button>
           </DialogFooter>
         </form>

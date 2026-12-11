@@ -1,5 +1,6 @@
 import { Label } from "./label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
+import { useT } from "@/shared/i18n/I18nContext";
 
 const ALL = "__all__";
 
@@ -13,10 +14,11 @@ interface StatusFilterProps {
  * Фильтр статуса active|archived (реализован в API — §1). Значение живёт в URL.
  */
 export function StatusFilter({ value, onChange }: StatusFilterProps) {
+  const { t } = useT();
   return (
     <div className="flex items-center gap-2">
       <Label htmlFor="filter-status" className="text-muted-foreground">
-        Статус
+        {t("filter.status")}
       </Label>
       <Select
         value={value ?? ALL}
@@ -26,9 +28,9 @@ export function StatusFilter({ value, onChange }: StatusFilterProps) {
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALL}>Все</SelectItem>
-          <SelectItem value="active">Активные</SelectItem>
-          <SelectItem value="archived">В архиве</SelectItem>
+          <SelectItem value={ALL}>{t("filter.all")}</SelectItem>
+          <SelectItem value="active">{t("catalogStatusBadge.active")}</SelectItem>
+          <SelectItem value="archived">{t("catalogStatusBadge.archived")}</SelectItem>
         </SelectContent>
       </Select>
     </div>
@@ -50,9 +52,10 @@ export function BoolFilter({
   label,
   value,
   onChange,
-  trueLabel = "Да",
-  falseLabel = "Нет",
+  trueLabel,
+  falseLabel,
 }: BoolFilterProps) {
+  const { t } = useT();
   return (
     <div className="flex items-center gap-2">
       <Label htmlFor={id} className="text-muted-foreground">
@@ -63,9 +66,9 @@ export function BoolFilter({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALL}>Все</SelectItem>
-          <SelectItem value="true">{trueLabel}</SelectItem>
-          <SelectItem value="false">{falseLabel}</SelectItem>
+          <SelectItem value={ALL}>{t("filter.all")}</SelectItem>
+          <SelectItem value="true">{trueLabel ?? t("filter.yes")}</SelectItem>
+          <SelectItem value="false">{falseLabel ?? t("filter.no")}</SelectItem>
         </SelectContent>
       </Select>
     </div>

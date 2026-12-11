@@ -48,6 +48,13 @@ class UsersCrudRepository:
         row = await self._session.scalar(stmt.limit(1))
         return row is not None
 
+    async def phone_taken(self, phone: str, *, exclude_id: int | None = None) -> bool:
+        stmt = select(User.id).where(User.phone == phone)
+        if exclude_id is not None:
+            stmt = stmt.where(User.id != exclude_id)
+        row = await self._session.scalar(stmt.limit(1))
+        return row is not None
+
     def add(self, user: User) -> User:
         self._session.add(user)
         return user

@@ -118,22 +118,18 @@ class Settings(BaseSettings):
     # намеренно: у заказчика домен npuu.uz, но это настройка, не константа кода.
     email_domain: str = "npuu.uz"
 
+    # ── Рассылка в Telegram-группы (автономный сервис notifier/) ─────
+    # api только проксирует экран админ-панели к сервису и подставляет его
+    # токен на стороне сервера. Пустой токен — экран отвечает 503.
+    notifier_url: str = "http://notifier:8090"
+    notifier_admin_token: str = ""
+
     # ── Пагинация ───────────────────────────────────────────────────
     page_size_default: int = 50
     page_size_max: int = 200
 
-    # ── Реквизиты организации для бланка BILDIRISHNOMA (ТЗ §3 М2) ─────
-    # Печатается на PDF-уведомлении. В БД эти строки не хранятся (решение
-    # заказчика: ректор/проректор/подпись — константы приложения). Шапка —
-    # ЦЕЛЫМИ строками, а не «ФИО + окончание»: узбекский аффикс зависит от
-    # последней буквы основы, склейка в шаблоне однажды напечатала бы неверную
-    # форму в официальном документе (ТЗ §3 М2, комментарий в шаблоне).
-    org_addressee_line1: str = "Andijon davlat universiteti"
-    org_addressee_line2: str = "rektori A.A.Yo‘ldoshevga"
-    org_sender_line1: str = "Xo‘jalik bo‘limi mudiri"
-    org_sender_line2: str = "B.B.Umarovadan"
-    org_signer_position: str = "Xo‘jalik bo‘limi mudiri"
-    org_signer_name: str = "B.B.Umarova"
+    # Реквизиты бланков (шапка и подпись) — в БД, таблица print_settings
+    # (миграция 0012), правятся на экране «Реквизиты бланков».
 
     # Каталог Jinja2-шаблонов печатных форм (архитектура §3).
     templates_dir: str = "app/templates/pdf"

@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -14,7 +15,8 @@ import { useCreateWriteoff } from "@/entities/writeoff/api/mutations";
 import type { WriteoffCreate } from "@/entities/writeoff/model/types";
 import { applyApiError } from "@/shared/lib/apply-api-error";
 import { todayIso } from "@/shared/lib/format";
-import { writeoffSchema, type WriteoffFormValues } from "@/features/documents/writeoff-form/writeoff.schema";
+import { useT } from "@/shared/i18n/I18nContext";
+import { createWriteoffSchema, type WriteoffFormValues } from "@/features/documents/writeoff-form/writeoff.schema";
 
 const EMPTY: WriteoffFormValues = {
   date: todayIso(),
@@ -32,7 +34,9 @@ const EMPTY: WriteoffFormValues = {
  * сервер — сообщение выводится тостером через applyApiError.
  */
 export function WriteoffsPage() {
+  const { t } = useT();
   const create = useCreateWriteoff();
+  const writeoffSchema = useMemo(() => createWriteoffSchema(t), [t]);
 
   const form = useForm<WriteoffFormValues>({
     resolver: zodResolver(writeoffSchema),
@@ -63,7 +67,7 @@ export function WriteoffsPage() {
     };
     create.mutate(payload, {
       onSuccess: (w) => {
-        toast.success(`Списание ${w.number} проведено`);
+        toast.success(t("writeoffForm.created", { number: w.number }));
         reset(EMPTY);
       },
       onError: (e) => applyApiError(e, form.setError),
@@ -73,15 +77,15 @@ export function WriteoffsPage() {
   return (
     <section className="max-w-3xl">
       <PageHeader
-        breadcrumb="Документы › Списание (порча/брак)"
-        title="Списание товара"
-        subtitle="Прямое списание порчи или брака со склада без заявки сотрудника"
+        breadcrumb={t("writeoffs.breadcrumb")}
+        title={t("writeoffs.title")}
+        subtitle={t("writeoffs.subtitle")}
       />
 
       <Card className="p-5">
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <FormField id="date" label="Дата" required error={errors.date?.message}>
+            <FormField id="date" label={t("writeoffForm.date")} required error={errors.date?.message}>
               {(aria) => <Input {...aria} type="date" {...register("date")} />}
             </FormField>
 
@@ -91,7 +95,7 @@ export function WriteoffsPage() {
               render={({ field }) => (
                 <FormField
                   id="warehouse_id"
-                  label="Склад"
+                  label={t("writeoffForm.warehouse")}
                   required
                   error={errors.warehouse_id?.message}
                 >
@@ -113,10 +117,10 @@ export function WriteoffsPage() {
               render={({ field }) => (
                 <FormField
                   id="expense_type_id"
-                  label="Тип расхода"
+                  label={t("writeoffForm.expenseType")}
                   required
                   error={errors.expense_type_id?.message}
-                  description="Только Порча/Брак (без сотрудника). «Выдача» проводится через заявку."
+                  description={t("writeoffForm.expenseTypeDesc")}
                 >
                   {(aria) => (
                     <ExpenseTypeSelect
@@ -133,7 +137,7 @@ export function WriteoffsPage() {
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Позиции</span>
+              <span className="text-sm font-medium">{t("writeoffForm.itemsLabel")}</span>
               <Button
                 type="button"
                 variant="outline"
@@ -143,7 +147,7 @@ export function WriteoffsPage() {
                 }
               >
                 <Plus className="h-4 w-4" />
-                Добавить
+                {t("writeoffForm.addRow")}
               </Button>
             </div>
 
@@ -164,7 +168,7 @@ export function WriteoffsPage() {
                       render={({ field }) => (
                         <FormField
                           id={`items.${i}.product_id`}
-                          label="Товар"
+                          label={t("writeoffForm.product")}
                           required
                           error={errors.items?.[i]?.product_id?.message}
                         >
@@ -183,7 +187,7 @@ export function WriteoffsPage() {
                   <div className="w-28">
                     <FormField
                       id={`items.${i}.qty`}
-                      label="Кол-во"
+                      label={t("writeoffForm.qty")}
                       required
                       error={errors.items?.[i]?.qty?.message}
                     >
@@ -202,7 +206,7 @@ export function WriteoffsPage() {
                   <div className="flex-1">
                     <FormField
                       id={`items.${i}.reason`}
-                      label="Причина"
+                      label={t("writeoffForm.reason")}
                       error={errors.items?.[i]?.reason?.message}
                     >
                       {(aria) => (
@@ -210,7 +214,7 @@ export function WriteoffsPage() {
                           {...aria}
                           {...register(`items.${i}.reason`)}
                           maxLength={500}
-                          placeholder="Необязательно"
+                          placeholder={t("writeoffForm.reasonPlaceholder")}
                         />
                       )}
                     </FormField>
@@ -222,7 +226,7 @@ export function WriteoffsPage() {
                     className="mt-6"
                     onClick={() => remove(i)}
                     disabled={fields.length <= 1}
-                    aria-label="Удалить позицию"
+                    aria-label={t("writeoffForm.removeItem")}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -233,7 +237,7 @@ export function WriteoffsPage() {
 
           <div className="flex justify-end">
             <Button type="submit" disabled={create.isPending}>
-              {create.isPending ? "Списание…" : "Списать товар"}
+              {create.isPending ? t("writeoffForm.submitting") : t("writeoffForm.submit")}
             </Button>
           </div>
         </form>

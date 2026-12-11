@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -21,7 +21,14 @@ import { useCreateNotification } from "@/entities/notification/api/mutations";
 import type { NotificationCreate } from "@/entities/notification/model/types";
 import { applyApiError } from "@/shared/lib/apply-api-error";
 import { todayIso } from "@/shared/lib/format";
-import { notificationSchema, type NotificationFormValues } from "./notification.schema";
+import { useT } from "@/shared/i18n/I18nContext";
+import { usePrintSettings } from "@/entities/print-settings/api";
+import { createNotificationSchema, type NotificationFormValues } from "./notification.schema";
+import {
+  EMPTY_HEADER,
+  NOTIFICATION_HEADER_FIELDS,
+  NotificationHeaderFields,
+} from "./NotificationHeaderFields";
 
 /**
  * Создание уведомления BILDIRISHNOMA (admin, §6.1). Шапка (дата, склад, текст
@@ -29,8 +36,10 @@ import { notificationSchema, type NotificationFormValues } from "./notification.
  * уведомление появляется в списке со статусом «Черновик/В работе».
  */
 export function NotificationCreateDialog() {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const create = useCreateNotification();
+  const notificationSchema = useMemo(() => createNotificationSchema(t), [t]);
 
   const form = useForm<NotificationFormValues>({
     resolver: zodResolver(notificationSchema),
@@ -40,6 +49,7 @@ export function NotificationCreateDialog() {
       division_name: "",
       body_text: "",
       comment: "",
+      ...EMPTY_HEADER,
       items: [{ product_id: undefined, qty_requested: undefined }] as never,
     },
   });
@@ -54,6 +64,17 @@ export function NotificationCreateDialog() {
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
   const items = watch("items");
 
+  // Шапка по умолчанию — из «Реквизитов бланков»; подставляем при открытии
+  // формы, дальше админ правит её под конкретный документ.
+  const printSettings = usePrintSettings();
+  useEffect(() => {
+    if (!open || !printSettings.data) return;
+    const ps = printSettings.data;
+    for (const f of NOTIFICATION_HEADER_FIELDS) {
+      if (!form.getValues(f)) form.setValue(f, ps[f]);
+    }
+  }, [open, printSettings.data, form]);
+
   function onSubmit(values: NotificationFormValues) {
     const payload: NotificationCreate = {
       date: values.date,
@@ -61,6 +82,10 @@ export function NotificationCreateDialog() {
       body_text: values.body_text,
       division_name: values.division_name,
       comment: values.comment?.trim() ? values.comment.trim() : null,
+      addressee_line1: values.addressee_line1,
+      addressee_line2: values.addressee_line2,
+      sender_line1: values.sender_line1,
+      sender_line2: values.sender_line2,
       items: values.items.map((it) => ({
         product_id: it.product_id,
         qty_requested: it.qty_requested,
@@ -68,7 +93,7 @@ export function NotificationCreateDialog() {
     };
     create.mutate(payload, {
       onSuccess: (n) => {
-        toast.success(`Уведомление ${n.number} создано`);
+        toast.success(t("notificationForm.created", { number: n.number }));
         reset();
         setOpen(false);
       },
@@ -87,17 +112,17 @@ export function NotificationCreateDialog() {
       <DialogTrigger asChild>
         <Button>
           <Plus className="h-4 w-4" />
-          Новое уведомление
+          {t("notificationForm.createBtn")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Новое уведомление о потребности</DialogTitle>
+          <DialogTitle>{t("notificationForm.createTitle")}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField id="date" label="Дата" required error={errors.date?.message}>
+            <FormField id="date" label={t("notificationForm.date")} required error={errors.date?.message}>
               {(aria) => <Input {...aria} type="date" {...register("date")} />}
             </FormField>
 
@@ -107,7 +132,7 @@ export function NotificationCreateDialog() {
               render={({ field }) => (
                 <FormField
                   id="warehouse_id"
-                  label="Склад назначения"
+                  label={t("notificationForm.warehouse")}
                   required
                   error={errors.warehouse_id?.message}
                 >
@@ -117,7 +142,7 @@ export function NotificationCreateDialog() {
                       value={field.value}
                       onChange={field.onChange}
                       aria={aria}
-                      placeholder="Склад поступления"
+                      placeholder={t("notificationForm.warehousePlaceholder")}
                     />
                   )}
                 </FormField>
@@ -127,7 +152,7 @@ export function NotificationCreateDialog() {
 
           <FormField
             id="division_name"
-            label="Наименование подразделения"
+            label={t("notificationForm.division")}
             required
             error={errors.division_name?.message}
           >
@@ -136,26 +161,28 @@ export function NotificationCreateDialog() {
 
           <FormField
             id="body_text"
-            label="Текст обращения"
+            label={t("notificationForm.bodyText")}
             required
             error={errors.body_text?.message}
-            description="Абзац-обращение бланка BILDIRISHNOMA (Sizdan… so‘rayman)."
+            description={t("notificationForm.bodyTextDesc")}
           >
             {(aria) => <Textarea {...aria} {...register("body_text")} rows={3} />}
           </FormField>
 
           <FormField
             id="comment"
-            label="Комментарий (обоснование)"
+            label={t("notificationForm.comment")}
             error={errors.comment?.message}
-            description="Печатается на бланке как «Ehtiyojning asoslanishi». Необязательно."
+            description={t("notificationForm.commentDesc")}
           >
             {(aria) => <Textarea {...aria} {...register("comment")} rows={2} />}
           </FormField>
 
+          <NotificationHeaderFields register={register} errors={errors} />
+
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Позиции</span>
+              <span className="text-sm font-medium">{t("notificationForm.itemsLabel")}</span>
               <Button
                 type="button"
                 variant="outline"
@@ -163,7 +190,7 @@ export function NotificationCreateDialog() {
                 onClick={() => append({ product_id: undefined, qty_requested: undefined } as never)}
               >
                 <Plus className="h-4 w-4" />
-                Добавить
+                {t("notificationForm.addRow")}
               </Button>
             </div>
 
@@ -185,7 +212,7 @@ export function NotificationCreateDialog() {
                         render={({ field }) => (
                           <FormField
                             id={`items.${i}.product_id`}
-                            label="Товар"
+                            label={t("notificationForm.product")}
                             required
                             error={errors.items?.[i]?.product_id?.message}
                           >
@@ -204,7 +231,7 @@ export function NotificationCreateDialog() {
                     <div className="w-32">
                       <FormField
                         id={`items.${i}.qty_requested`}
-                        label="Кол-во"
+                        label={t("notificationForm.qty")}
                         required
                         error={errors.items?.[i]?.qty_requested?.message}
                       >
@@ -220,7 +247,7 @@ export function NotificationCreateDialog() {
                       className="mt-6"
                       onClick={() => remove(i)}
                       disabled={fields.length <= 1}
-                      aria-label="Удалить позицию"
+                      aria-label={t("notificationForm.removeItem")}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -232,7 +259,7 @@ export function NotificationCreateDialog() {
 
           <DialogFooter>
             <Button type="submit" disabled={create.isPending}>
-              {create.isPending ? "Сохранение…" : "Создать уведомление"}
+              {create.isPending ? t("common.saving") : t("notificationForm.submit")}
             </Button>
           </DialogFooter>
         </form>

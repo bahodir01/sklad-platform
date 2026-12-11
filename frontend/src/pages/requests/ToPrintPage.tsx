@@ -25,13 +25,15 @@ import type { Page } from "@/shared/api/types";
 import { usePageParams } from "@/shared/lib/use-page-params";
 import { formatDate, formatDateTime } from "@/shared/lib/format";
 import { printRegistry } from "@/shared/lib/print";
+import { useT } from "@/shared/i18n/I18nContext";
+import type { TranslationKey } from "@/shared/i18n/translations";
 
 /** 4 карточки-фильтра экрана «Выдачи товара» (спека13 §5). */
-const FILTERS: { status: RequestQueueStatus; label: string; meta: string; dot: "warning" | "info" | "success" | "accent" }[] = [
-  { status: "to_issue", label: "К выдаче", meta: "ждут выдачи со склада", dot: "warning" },
-  { status: "issued", label: "К подписи", meta: "выдано, ждут подписи", dot: "info" },
-  { status: "signed", label: "Подписано", meta: "подписаны, не переданы", dot: "success" },
-  { status: "submitted", label: "Передано", meta: "переданы в бухгалтерию", dot: "accent" },
+const FILTERS: { status: RequestQueueStatus; labelKey: TranslationKey; metaKey: TranslationKey; dot: "warning" | "info" | "success" | "accent" }[] = [
+  { status: "to_issue", labelKey: "requestStatus.to_issue", metaKey: "toPrint.filter.toIssueMeta", dot: "warning" },
+  { status: "issued", labelKey: "requestStatus.issued", metaKey: "toPrint.filter.issuedMeta", dot: "info" },
+  { status: "signed", labelKey: "requestStatus.signed", metaKey: "toPrint.filter.signedMeta", dot: "success" },
+  { status: "submitted", labelKey: "requestStatus.submitted", metaKey: "toPrint.filter.submittedMeta", dot: "accent" },
 ];
 
 function errMsg(e: unknown, fallback: string): string {
@@ -49,6 +51,7 @@ function errMsg(e: unknown, fallback: string): string {
  * Пакетные действия — по галочкам: невыбранные бэкенд не трогает (исключения).
  */
 export function ToPrintPage() {
+  const { t } = useT();
   const { page, size, setPage, get, setFilter } = usePageParams();
   const active = (get("status") as RequestQueueStatus) ?? "to_issue";
 
@@ -95,58 +98,58 @@ export function ToPrintPage() {
   // ── Действия ────────────────────────────────────────────────────────
   function handleIssue(r: RequestListItem) {
     issueMut.mutate(r.id, {
-      onSuccess: (res) => toast.success(`Выдано по заявке ${r.number}. Проводка ${res.writeoff.number}`),
-      onError: (e) => toast.error(errMsg(e, "Не удалось выдать")),
+      onSuccess: (res) => toast.success(t("toPrint.issuedToast", { number: r.number, writeoffNumber: res.writeoff.number })),
+      onError: (e) => toast.error(errMsg(e, t("toPrint.issueFailed"))),
     });
   }
 
   function handleBatchPrint() {
     if (selectedIds.length === 0) {
-      toast.info("Отметьте заявки для печати");
+      toast.info(t("toPrint.selectToPrint"));
       return;
     }
     batchMut.mutate(selectedIds, {
       onSuccess: (res) => {
-        toast.success(`Пачка ${res.batch_number}: напечатано ${res.printed.length}` +
-          (res.skipped.length ? `, пропущено ${res.skipped.length}` : ""));
+        toast.success(t("toPrint.batchPrinted", { batchNumber: res.batch_number, printed: res.printed.length }) +
+          (res.skipped.length ? t("toPrint.batchSkipped", { skipped: res.skipped.length }) : ""));
         void openBatchPdf(res.batch_id).catch((e) =>
-          toast.error(errMsg(e, "Не удалось открыть PDF пачки")));
+          toast.error(errMsg(e, t("toPrint.batchPdfFailed"))));
         setSelected(new Set());
       },
-      onError: (e) => toast.error(errMsg(e, "Ошибка пакетной печати")),
+      onError: (e) => toast.error(errMsg(e, t("toPrint.batchPrintFailed"))),
     });
   }
 
   function handleMarkSigned() {
     if (selectedIds.length === 0) {
-      toast.info("Отметьте подписанные заявки");
+      toast.info(t("toPrint.selectToSign"));
       return;
     }
     signMut.mutate(selectedIds, {
       onSuccess: (res) => {
-        toast.success(`Подписано: ${res.signed.length}` +
-          (res.skipped.length ? `, пропущено ${res.skipped.length}` : ""));
+        toast.success(t("toPrint.signedToast", { count: res.signed.length }) +
+          (res.skipped.length ? t("toPrint.batchSkipped", { skipped: res.skipped.length }) : ""));
         setSelected(new Set());
       },
-      onError: (e) => toast.error(errMsg(e, "Не удалось отметить подписанными")),
+      onError: (e) => toast.error(errMsg(e, t("toPrint.signFailed"))),
     });
   }
 
   function handleSubmit() {
     if (selectedIds.length === 0) {
-      toast.info("Отметьте заявки для передачи");
+      toast.info(t("toPrint.selectToSubmit"));
       return;
     }
     submitMut.mutate(selectedIds, {
       onSuccess: (res) => {
         setSelected(new Set());
-        toast.success(`Передано: ${res.submitted.length}. Реестр ${res.register_no ?? "—"}`, {
+        toast.success(t("toPrint.submittedToast", { count: res.submitted.length, registerNo: res.register_no ?? "—" }), {
           action: res.register_no
-            ? { label: "Печать реестра", onClick: () => printRequestRegistry(res.register_no!) }
+            ? { label: t("toPrint.printRegistry"), onClick: () => printRequestRegistry(res.register_no!) }
             : undefined,
         });
       },
-      onError: (e) => toast.error(errMsg(e, "Не удалось передать в бухгалтерию")),
+      onError: (e) => toast.error(errMsg(e, t("toPrint.submitFailed"))),
     });
   }
 
@@ -159,37 +162,37 @@ export function ToPrintPage() {
         size: 200,
       });
       printRegistry<RegistryRow>(
-        "Реестр передачи в бухгалтерию (товар)",
-        `Реестр № ${registerNo}`,
+        t("toPrint.registryTitle"),
+        t("toPrint.registrySubtitle", { registerNo }),
         [
-          { header: "№ заявки", value: (r) => r.request_number },
-          { header: "№ проводки", value: (r) => r.writeoff_number },
-          { header: "Сотрудник", value: (r) => r.employee_full_name?.trim() || `#${r.employee_id}` },
-          { header: "Склад", value: (r) => wh.name(r.warehouse_id) },
-          { header: "Выдано", value: (r) => formatDateTime(r.issued_at) },
-          { header: "Передано", value: (r) => formatDate(r.submitted_at) },
+          { header: t("toPrint.reg.requestNumber"), value: (r) => r.request_number },
+          { header: t("toPrint.reg.writeoffNumber"), value: (r) => r.writeoff_number },
+          { header: t("toPrint.reg.employee"), value: (r) => r.employee_full_name?.trim() || `#${r.employee_id}` },
+          { header: t("toPrint.reg.warehouse"), value: (r) => wh.name(r.warehouse_id) },
+          { header: t("toPrint.reg.issued"), value: (r) => formatDateTime(r.issued_at) },
+          { header: t("toPrint.reg.submitted"), value: (r) => formatDate(r.submitted_at) },
         ],
         res.items,
       );
     } catch (e) {
-      toast.error(errMsg(e, "Не удалось загрузить реестр"));
+      toast.error(errMsg(e, t("toPrint.loadRegistryFailed")));
     }
   }
 
   /** Печать сопроводительного листа передачи по текущим подписанным строкам. */
   function printSignedSheet() {
     if (rows.length === 0) {
-      toast.info("Нет строк для печати");
+      toast.info(t("toPrint.noRowsToPrint"));
       return;
     }
     printRegistry<RequestListItem>(
-      "Реестр к передаче в бухгалтерию (товар)",
-      "Подписанные заявки, ожидающие передачи",
+      t("toPrint.signedSheetTitle"),
+      t("toPrint.signedSheetSubtitle"),
       [
-        { header: "№ заявки", value: (r) => r.number },
-        { header: "Сотрудник", value: (r) => r.employee_full_name?.trim() || `#${r.employee_id}` },
-        { header: "Склад", value: (r) => wh.name(r.warehouse_id) },
-        { header: "Выдано", value: (r) => formatDateTime(r.issued_at) },
+        { header: t("toPrint.reg.requestNumber"), value: (r) => r.number },
+        { header: t("toPrint.reg.employee"), value: (r) => r.employee_full_name?.trim() || `#${r.employee_id}` },
+        { header: t("toPrint.reg.warehouse"), value: (r) => wh.name(r.warehouse_id) },
+        { header: t("toPrint.reg.issued"), value: (r) => formatDateTime(r.issued_at) },
       ],
       rows,
     );
@@ -199,20 +202,20 @@ export function ToPrintPage() {
   const baseColumns: Column<RequestListItem>[] = [
     {
       key: "number",
-      header: "№ заявки",
+      header: t("toPrint.col.number"),
       render: (r) => <span className="font-mono text-[12.5px] text-muted-foreground">{r.number}</span>,
     },
     {
       key: "employee",
-      header: "Сотрудник",
+      header: t("toPrint.col.employee"),
       render: (r) => (
         <EmployeeCell employeeId={r.employee_id} fullName={r.employee_full_name} category={r.employee_category} />
       ),
     },
-    { key: "warehouse", header: "Склад", render: (r) => wh.name(r.warehouse_id) },
+    { key: "warehouse", header: t("toPrint.col.warehouse"), render: (r) => wh.name(r.warehouse_id) },
     {
       key: "date",
-      header: active === "to_issue" ? "Создана" : "Выдана",
+      header: active === "to_issue" ? t("toPrint.col.created") : t("toPrint.col.issued"),
       render: (r) => (active === "to_issue" ? formatDate(r.created_at) : formatDateTime(r.issued_at)),
     },
   ];
@@ -220,17 +223,17 @@ export function ToPrintPage() {
   const submittedColumns: Column<RequestListItem>[] =
     active === "submitted"
       ? [
-          { key: "register", header: "№ реестра", render: (r) => (
+          { key: "register", header: t("toPrint.col.registerNo"), render: (r) => (
             <span className="font-mono text-[12.5px]">{r.submitted_register_no ?? "—"}</span>
           ) },
-          { key: "submitted_at", header: "Передано", render: (r) => formatDate(r.submitted_at) },
+          { key: "submitted_at", header: t("toPrint.col.submitted"), render: (r) => formatDate(r.submitted_at) },
         ]
       : [];
 
   const columns: Column<RequestListItem>[] = [
     ...baseColumns,
     ...submittedColumns,
-    { key: "status", header: "Статус", render: (r) => <RequestStatusBadge status={r.status} /> },
+    { key: "status", header: t("toPrint.col.status"), render: (r) => <RequestStatusBadge status={r.status} /> },
   ];
 
   // ── Панель действий фильтра ─────────────────────────────────────────
@@ -240,11 +243,11 @@ export function ToPrintPage() {
         <>
           <Button variant="outline" onClick={handleBatchPrint} disabled={batchMut.isPending || selectedIds.length === 0}>
             <Printer className="h-4 w-4" />
-            Печать пачкой{selectedIds.length ? ` (${selectedIds.length})` : ""}
+            {t("toPrint.batchPrint")}{selectedIds.length ? ` (${selectedIds.length})` : ""}
           </Button>
           <Button onClick={handleMarkSigned} disabled={signMut.isPending || selectedIds.length === 0}>
             <FileSignature className="h-4 w-4" />
-            Отметить подписано
+            {t("toPrint.markSigned")}
           </Button>
         </>
       );
@@ -254,11 +257,11 @@ export function ToPrintPage() {
         <>
           <Button variant="outline" onClick={printSignedSheet} disabled={rows.length === 0}>
             <Printer className="h-4 w-4" />
-            Печать реестра
+            {t("toPrint.printRegistrySheet")}
           </Button>
           <Button onClick={handleSubmit} disabled={submitMut.isPending || selectedIds.length === 0}>
             <Send className="h-4 w-4" />
-            Передать в бухгалтерию{selectedIds.length ? ` (${selectedIds.length})` : ""}
+            {t("toPrint.submitAccounting")}{selectedIds.length ? ` (${selectedIds.length})` : ""}
           </Button>
         </>
       );
@@ -269,9 +272,9 @@ export function ToPrintPage() {
   return (
     <section>
       <PageHeader
-        breadcrumb="Документы › Выдачи товара"
-        title="Выдачи товара"
-        subtitle="Журнал выдач: выдача со склада, пакетная печать и подпись, передача в бухгалтерию"
+        breadcrumb={t("toPrint.breadcrumb")}
+        title={t("toPrint.title")}
+        subtitle={t("toPrint.subtitle")}
         actions={toolbar}
       />
 
@@ -289,9 +292,9 @@ export function ToPrintPage() {
             )}
           >
             <KpiCard
-              label={f.label}
+              label={t(f.labelKey)}
               value={countByStatus[f.status]}
-              meta={f.meta}
+              meta={t(f.metaKey)}
               dot={f.dot}
               accent={active === f.status}
             />
@@ -301,14 +304,14 @@ export function ToPrintPage() {
 
       <div className="rounded-lg border">
         <DataTable
-          caption="Заявки на выдачу товара по статусу"
+          caption={t("toPrint.caption")}
           columns={columns}
           rows={rows}
           rowKey={(r) => r.id}
           isLoading={list.isLoading}
           isError={list.isError}
           onRetry={() => list.refetch()}
-          emptyText="Нет заявок в этом статусе"
+          emptyText={t("toPrint.empty")}
           selectedKeys={selectable ? selected : undefined}
           onToggleRow={selectable ? toggleRow : undefined}
           onToggleAll={selectable ? toggleAll : undefined}
@@ -317,7 +320,7 @@ export function ToPrintPage() {
               return (
                 <Button size="sm" onClick={() => handleIssue(r)} disabled={issueMut.isPending}>
                   <PackageCheck className="h-4 w-4" />
-                  Выдать
+                  {t("toPrint.issue")}
                 </Button>
               );
             }
@@ -327,15 +330,15 @@ export function ToPrintPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => void openRequestPdf(r.id).catch((e) => toast.error(errMsg(e, "Не удалось открыть PDF")))}
+                    onClick={() => void openRequestPdf(r.id).catch((e) => toast.error(errMsg(e, t("toPrint.copyFailed"))))}
                   >
                     <Copy className="h-4 w-4" />
-                    Копия
+                    {t("toPrint.copy")}
                   </Button>
                   {r.submitted_register_no ? (
                     <Button size="sm" variant="outline" onClick={() => printRequestRegistry(r.submitted_register_no!)}>
                       <Printer className="h-4 w-4" />
-                      Реестр
+                      {t("toPrint.registry")}
                     </Button>
                   ) : null}
                 </>

@@ -62,9 +62,9 @@ class MoneyIncomeCreate(BaseModel):
     """POST /cash/income — только admin (ТЗ §7.2).
 
     author_id не принимается (api.create=false): сервер ставит его из JWT.
+    cash_desk_id не принимается: касса одна (миграция 0011), её берёт сервер.
     """
 
-    cash_desk_id: int
     amount: Decimal = Field(gt=0, description="Сумма пополнения, UZS, > 0")
     date: dt.date
     comment: str | None = Field(default=None, max_length=500)
@@ -125,9 +125,8 @@ class MoneyExpenseRead(BaseModel):
 class MoneyExpenseSubmission(BaseModel):
     """Поля-тела формы POST /cash/expenses (без файла чека — он идёт File()).
 
-    cash_desk_id и employee_id СОЗНАТЕЛЬНО отсутствуют: кассу определяет сервер
-    из users.category (SV-6), сотрудника — из JWT. Принять их с клиента значило бы
-    позволить учителю списать из кассы работников, подделав тело запроса.
+    cash_desk_id и employee_id СОЗНАТЕЛЬНО отсутствуют: касса одна (её берёт
+    сервер), сотрудник — из JWT, а не из тела запроса.
     """
 
     expense_category_id: int

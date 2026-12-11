@@ -10,7 +10,7 @@ from app.core.config import settings
 from app.core.database import get_session
 from app.core.security import get_current_user
 from app.modules.auth.models import User
-from app.modules.auth.schemas import LoginRequest, TokenResponse, UserRead
+from app.modules.auth.schemas import LoginRequest, MyLanguageUpdate, TokenResponse, UserRead
 from app.modules.auth.service import AuthService, TokenPair
 from app.modules.auth.tokens import RefreshTokenStore
 
@@ -102,3 +102,18 @@ async def me(user: User = Depends(get_current_user)) -> User:
     """Доступ — любая аутентифицированная роль. password_hash не входит в
     UserRead: наружу пароль не выходит ни в каком виде."""
     return user
+
+
+@router.patch(
+    "/me",
+    response_model=UserRead,
+    summary="Изменить свой язык интерфейса (вне спека15)",
+)
+async def update_me(
+    payload: MyLanguageUpdate,
+    user: User = Depends(get_current_user),
+    service: AuthService = Depends(get_auth_service),
+) -> User:
+    """Единственное самообслуживающее поле — язык (сайт/бот/ошибки API).
+    Любые другие правки — только через админский `PATCH /users/{id}`."""
+    return await service.update_my_language(user, payload.language)

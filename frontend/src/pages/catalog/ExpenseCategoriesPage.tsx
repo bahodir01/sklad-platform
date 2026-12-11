@@ -12,11 +12,15 @@ import { CatalogStatusBadge } from "@/shared/ui/catalog-status-badge";
 import { ExpenseCategoryCreateDialog } from "@/features/catalog/expense-category-form/ExpenseCategoryCreateDialog";
 import { ExpenseCategoryEditDialog } from "@/features/catalog/expense-category-form/ExpenseCategoryEditDialog";
 import { ArchiveAction } from "@/features/catalog/archive-action/ArchiveAction";
-
-const L = (name: string) => fieldByName(expenseCategoryFields, name).label;
+import { useT } from "@/shared/i18n/I18nContext";
 
 /** Виды расхода ДЕНЕГ → /catalog/expense-categories (§8.5). НЕ путать с типами расхода товара. */
 export function ExpenseCategoriesPage() {
+  const { t } = useT();
+  const L = (name: string) => {
+    const f = fieldByName(expenseCategoryFields, name);
+    return f.labelKey ? t(f.labelKey) : f.label;
+  };
   const canWrite = useCan("catalog:write");
   const { page, size, get, setFilter, setPage } = usePageParams();
   const status = get("status");
@@ -31,7 +35,7 @@ export function ExpenseCategoriesPage() {
 
   return (
     <CatalogScreen
-      title="Виды расхода денег"
+      title={t("expenseCategories.title")}
       actions={canWrite ? <ExpenseCategoryCreateDialog /> : null}
       filters={<StatusFilter value={status} onChange={(v) => setFilter("status", v)} />}
       pagination={
@@ -47,7 +51,7 @@ export function ExpenseCategoriesPage() {
       }
     >
       <DataTable
-        caption="Справочник видов расхода денег"
+        caption={t("expenseCategories.caption")}
         columns={columns}
         rows={data?.items ?? []}
         rowKey={(r) => r.id}

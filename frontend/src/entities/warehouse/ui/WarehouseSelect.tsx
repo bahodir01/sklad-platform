@@ -1,6 +1,7 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { useActiveWarehouses, useIssuanceWarehouses } from "../api/queries";
 import type { FieldAria } from "@/shared/ui/form-field";
+import { useT } from "@/shared/i18n/I18nContext";
 
 interface WarehouseSelectProps {
   value: number | undefined;
@@ -24,6 +25,7 @@ export function WarehouseSelect({
   placeholder,
   disabled,
 }: WarehouseSelectProps) {
+  const { t } = useT();
   const active = useActiveWarehouses();
   const issuance = useIssuanceWarehouses();
   const query = source === "issuance" ? issuance : active;
@@ -41,7 +43,7 @@ export function WarehouseSelect({
         aria-describedby={aria?.["aria-describedby"]}
         aria-required={aria?.["aria-required"]}
       >
-        <SelectValue placeholder={query.isLoading ? "Загрузка…" : placeholder ?? "Выберите склад"} />
+        <SelectValue placeholder={query.isLoading ? t("common.loading") : placeholder ?? t("select.warehousePlaceholder")} />
       </SelectTrigger>
       <SelectContent>
         {items.map((w) => (

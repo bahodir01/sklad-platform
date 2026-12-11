@@ -28,6 +28,7 @@ from app.modules.auth.tokens import RefreshTokenStore
 from app.modules.users.repository import UsersCrudRepository
 from app.shared.enums import UserCategory, UserRole
 from app.shared.pagination import PageParams
+from app.shared.phone import normalize_phone
 
 # Формат до проверки домена: локальная часть без пробелов/@, один @, домен
 # с точкой. Полный RFC 5322 не воспроизводим сознательно — всё равно дальше
@@ -55,6 +56,29 @@ def normalize_and_validate_email(email: str | None) -> str | None:
             f"Разрешена только корпоративная почта @{settings.email_domain}, "
             f'получено "{email}"',
             code="email_wrong_domain",
+        )
+    return normalized
+
+
+def normalize_and_validate_phone(phone: str | None) -> str | None:
+    """Спека15 §2: человеческий ввод (пробелы/скобки/00-префикс) →
+    ``^\\+\\d{9,15}$`` (``app/shared/phone.py`` — та же функция, что сверяет
+    Telegram contact при привязке). ``None`` — телефон не задан, валиден.
+
+    В отличие от бота (там нераспознанный формат — это молча «номер не
+    найден», диалог не должен падать), здесь это ОШИБКА ВВОДА админа —
+    поэтому непустая, но не приводимая к формату строка — 422, а не
+    молчаливая потеря значения.
+    """
+    if phone is None:
+        return None
+    stripped = phone.strip()
+    if not stripped:
+        return None
+    normalized = normalize_phone(stripped)
+    if normalized is None:
+        raise ValidationError(
+            f'Некорректный формат номера телефона: "{phone}"', code="phone_invalid"
         )
     return normalized
 
@@ -99,6 +123,7 @@ class UsersService:
     async def create(self, payload: UserCreate) -> User:
         """INV-9 уже проверен схемой UserCreate (model_validator)."""
         email = normalize_and_validate_email(payload.email)
+        phone = normalize_and_validate_phone(payload.phone)
 
         # Предварительные проверки — для внятного текста; гарантию дают
         # UNIQUE-constraint/индекс, их нарушение ловит _commit (гонки).
@@ -106,15 +131,20 @@ class UsersService:
             raise DuplicateError("Логин", payload.username)
         if email is not None and await self._repo.email_taken(email):
             raise DuplicateError("Email", email)
+        if phone is not None and await self._repo.phone_taken(phone):
+            raise DuplicateError("Телефон", phone)
 
         user = User(
             full_name=payload.full_name,
             username=payload.username,
             email=email,
+            phone=phone,
             password_hash=hash_password(payload.password),  # Argon2id
             role=payload.role,
             category=payload.category,
             is_active=True,
+            can_submit_expenses=payload.can_submit_expenses,
+            language=payload.language,
         )
         self._repo.add(user)
         await self._commit()
@@ -175,6 +205,12 @@ class UsersService:
                 raise DuplicateError("Email", email)
             data["email"] = email
 
+        if "phone" in data:
+            phone = normalize_and_validate_phone(data["phone"])
+            if phone is not None and await self._repo.phone_taken(phone, exclude_id=user.id):
+                raise DuplicateError("Телефон", phone)
+            data["phone"] = phone
+
         for field, value in data.items():
             setattr(user, field, value)
 
@@ -218,6 +254,8 @@ def _translate_integrity_error(exc: IntegrityError) -> DomainError:
     text = str(getattr(exc, "orig", exc))
     if "uq_users_email_not_null" in text:
         return DuplicateError("Email", "")
+    if "uq_users_phone_not_null" in text:
+        return DuplicateError("Телефон", "")
     if "users_username_key" in text or ("unique" in text.lower() and "username" in text):
         return DuplicateError("Логин", "")
     if "ck_users_category_iff_admin" in text:

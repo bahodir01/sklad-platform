@@ -19,7 +19,17 @@ ALTER TYPE ... ADD VALUE).
 
 import datetime as dt
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, Text, func, text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    String,
+    Text,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -45,11 +55,52 @@ class IntegrationSetting(Base):
     is_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
+    # Только для kind='telegram' (IT-поддержка бота, вне спека15): chat_id
+    # служебной группы, куда бот пересылает обращения учителей/работников.
+    # НЕ секрет (id группы виден любому её участнику) — обычная колонка, не
+    # secret_encrypted; для ai_search всегда NULL. Настраивается тем же
+    # экраном «Интеграции» (см. схему TelegramSupportGroupUpdate).
+    support_group_chat_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Только для kind='telegram': ссылка https://t.me/<bot> на отдельный бот
+    # «Kampus service» (сервис notifier/). Бот показывает в меню кнопку с
+    # этой ссылкой; NULL — кнопки нет. Не секрет, обычная колонка.
+    kampus_service_link: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # Администратор, последним менявший настройку. NULL для сид-строк.
     # RESTRICT: пользователя с историей правок интеграции нельзя физически
     # удалить (в системе и так нет физического удаления пользователей, SV-8).
     updated_by: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
+class PrintSettings(Base):
+    """Реквизиты печатных бланков (шапка «кому/от кого» и подпись) — правятся
+    админом на экране «Реквизиты бланков», без перезапуска сервера.
+
+    Ровно одна строка (CHECK id = 1, засеяна миграцией 0012 значениями, которые
+    раньше жили в .env/config). Строки хранятся ЦЕЛИКОМ, вместе с узбекскими
+    окончаниями (-ga/-qa/-dan): клеить аффикс в шаблоне нельзя, он зависит от
+    последней буквы основы (см. templates/pdf/notification.html).
+    """
+
+    __tablename__ = "print_settings"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_print_settings_singleton"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    addressee_line1: Mapped[str] = mapped_column(String(255), nullable=False)
+    addressee_line2: Mapped[str] = mapped_column(String(255), nullable=False)
+    sender_line1: Mapped[str] = mapped_column(String(255), nullable=False)
+    sender_line2: Mapped[str] = mapped_column(String(255), nullable=False)
+    signer_position: Mapped[str] = mapped_column(String(255), nullable=False)
+    signer_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    updated_by: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="RESTRICT"), nullable=True
     )
     updated_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True),

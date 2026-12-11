@@ -24,7 +24,7 @@ from app.modules.reports.schemas import (
     CashflowSummary,
     MovementReportRow,
 )
-from app.shared.enums import CashDeskType, MovementDocType, UserCategory
+from app.shared.enums import MovementDocType, UserCategory
 from app.shared.pagination import PageParams
 from app.shared.storage import presigned_url
 
@@ -254,31 +254,28 @@ class ReportsService:
 
     # ══════════════════ §8.2 ДДС (AP-8) ═════════════════════════════
 
-    async def _resolve_desk(self, category: UserCategory) -> Any:
-        """§8.2/AP-8: обязательная категория (teacher|worker) → касса этой
-        категории. Касса определяет множество расходов и приход для итогов."""
-        desk = await self._repo.desk_by_type(CashDeskType(category.value))
-        if desk is None:  # pragma: no cover — кассы засеяны начальной миграцией
-            raise ValidationError(
-                f"Касса категории «{category.value}» не найдена",
-                code="cash_desk_missing",
-            )
+    async def _main_desk(self) -> Any:
+        """Единая касса (миграция 0011) — приход и расход ДДС всегда по ней."""
+        desk = await self._repo.main_desk()
+        if desk is None:  # pragma: no cover — касса засеяна миграцией
+            raise ValidationError("Касса не найдена", code="cash_desk_missing")
         return desk
 
     async def cashflow(
         self,
         params: PageParams,
         *,
-        category: UserCategory,
+        category: UserCategory | None = None,
         expense_category_id: int | None = None,
         employee_id: int | None = None,
         date_from: dt.date | None = None,
         date_to: dt.date | None = None,
     ) -> CashflowReport:
-        desk = await self._resolve_desk(category)
+        desk = await self._main_desk()
         rows, total = await self._repo.cashflow_page(
             params,
             cash_desk_id=desk.id,
+            employee_category=category,
             expense_category_id=expense_category_id,
             employee_id=employee_id,
             date_from=date_from,
@@ -324,7 +321,7 @@ class ReportsService:
         self,
         *,
         desk_id: int,
-        category: UserCategory,
+        category: UserCategory | None = None,
         expense_category_id: int | None,
         employee_id: int | None,
         date_from: dt.date | None,
@@ -332,6 +329,7 @@ class ReportsService:
     ) -> CashflowSummary:
         totals = await self._repo.cashflow_totals(
             cash_desk_id=desk_id,
+            employee_category=category,
             expense_category_id=expense_category_id,
             employee_id=employee_id,
             date_from=date_from,
@@ -356,15 +354,16 @@ class ReportsService:
     async def build_cashflow_table(
         self,
         *,
-        category: UserCategory,
+        category: UserCategory | None = None,
         expense_category_id: int | None = None,
         employee_id: int | None = None,
         date_from: dt.date | None = None,
         date_to: dt.date | None = None,
     ) -> ReportTable:
-        desk = await self._resolve_desk(category)
+        desk = await self._main_desk()
         rows = await self._repo.cashflow_all(
             cash_desk_id=desk.id,
+            employee_category=category,
             expense_category_id=expense_category_id,
             employee_id=employee_id,
             date_from=date_from,
@@ -379,16 +378,20 @@ class ReportsService:
             date_to=date_to,
         )
         summary_lines: list[tuple[str, str]] = [
-            (f"Итого приход (касса «{category.value}»)", _fmt_money(summary.total_income)),
+            ("Итого приход (единая касса)", _fmt_money(summary.total_income)),
             ("Итого расход (по фильтру)", _fmt_money(summary.total_expense)),
             ("Сальдо (приход − расход)", _fmt_money(summary.net)),
         ]
         for d in summary.desk_balances:
             summary_lines.append(
-                (f"Баланс кассы «{d.cash_desk_type.value}»", _fmt_money(d.balance))
+                ("Баланс кассы", _fmt_money(d.balance))
             )
         return ReportTable(
-            title=f"ДДС — касса «{category.value}»",
+            title=(
+                f"ДДС — единая касса (сотрудники: {category.value})"
+                if category is not None
+                else "ДДС — единая касса"
+            ),
             slug="cashflow",
             columns=[
                 Column("date", "Дата"),

@@ -3,6 +3,7 @@ import { Input } from "@/shared/ui/input";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { FormField } from "@/shared/ui/form-field";
 import { StatusSelect } from "@/shared/ui/status-select";
+import { useT } from "@/shared/i18n/I18nContext";
 import type { ExpenseTypeFormValues } from "./expense-type.schema";
 
 interface Props {
@@ -16,6 +17,7 @@ interface Props {
  * запрет обеспечивает бэкенд. status — только в правке.
  */
 export function ExpenseTypeFormFields({ form, mode }: Props) {
+  const { t } = useT();
   const {
     register,
     control,
@@ -24,7 +26,7 @@ export function ExpenseTypeFormFields({ form, mode }: Props) {
 
   return (
     <div className="space-y-4">
-      <FormField id="name" label="Тип расхода товара" required error={errors.name?.message}>
+      <FormField id="name" label={t("expenseTypeField.name")} required error={errors.name?.message}>
         {(aria) => <Input {...aria} {...register("name")} maxLength={100} autoFocus />}
       </FormField>
 
@@ -34,9 +36,9 @@ export function ExpenseTypeFormFields({ form, mode }: Props) {
         render={({ field }) => (
           <FormField
             id="requires_employee"
-            label="Требует сотрудника"
+            label={t("expenseTypeField.requiresEmployee")}
             inline
-            description="Отметьте для «Выдачи сотруднику». Для «Порчи»/«Брака» оставьте пустым."
+            description={t("expenseTypeForm.requiresEmployeeDesc")}
           >
             {(aria) => (
               <Checkbox
@@ -55,7 +57,7 @@ export function ExpenseTypeFormFields({ form, mode }: Props) {
           control={control}
           name="status"
           render={({ field }) => (
-            <FormField id="status" label="Статус" error={errors.status?.message}>
+            <FormField id="status" label={t("expenseTypeField.status")} error={errors.status?.message}>
               {(aria) => (
                 <StatusSelect value={field.value} onChange={field.onChange} aria={aria} />
               )}

@@ -167,8 +167,8 @@ async def verify_seed_data() -> None:
         problems.append(f"warehouses.id={c.WAREHOUSE_ISS} должен быть W-ISS, allows_issuance=true")
     if warehouses.get(c.WAREHOUSE_NO, (None, None))[1] is not False:
         problems.append(f"warehouses.id={c.WAREHOUSE_NO} должен быть allows_issuance=false")
-    if {c.CASH_DESK_TEACHER, c.CASH_DESK_WORKER} - desks:
-        problems.append("cash_desks должны содержать id=1 (teacher) и id=2 (worker)")
+    if desks != {c.CASH_DESK}:
+        problems.append(f"cash_desks должна содержать ровно одну кассу id={c.CASH_DESK}")
     if problems:
         pytest.exit(
             "Сиды БД не соответствуют tests/constants.py — тесты не запущены:\n  "

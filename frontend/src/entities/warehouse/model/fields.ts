@@ -19,6 +19,7 @@ export const warehouseFields: FieldDescriptor[] = [
   {
     name: "code",
     label: "Код склада",
+    labelKey: "warehouseField.code",
     input_type: "text",
     required: true,
     max: 32,
@@ -29,6 +30,7 @@ export const warehouseFields: FieldDescriptor[] = [
   {
     name: "name",
     label: "Наименование склада",
+    labelKey: "warehouseField.name",
     input_type: "text",
     required: true,
     max: 255,
@@ -38,6 +40,7 @@ export const warehouseFields: FieldDescriptor[] = [
   {
     name: "address",
     label: "Адрес",
+    labelKey: "warehouseField.address",
     input_type: "text",
     required: false,
     max: 500,
@@ -48,6 +51,7 @@ export const warehouseFields: FieldDescriptor[] = [
   {
     name: "allows_issuance",
     label: "Склад списания",
+    labelKey: "warehouseField.allowsIssuance",
     input_type: "checkbox",
     required: false,
     table_view: true,
@@ -56,6 +60,7 @@ export const warehouseFields: FieldDescriptor[] = [
   {
     name: "status",
     label: "Статус",
+    labelKey: "warehouseField.status",
     input_type: "select",
     required: false,
     table_view: true,

@@ -15,12 +15,14 @@ import {
   DialogTrigger,
 } from "@/shared/ui/dialog";
 import { applyApiError } from "@/shared/lib/apply-api-error";
+import { useT } from "@/shared/i18n/I18nContext";
 import { UnitFormFields } from "./UnitFormFields";
 import { toUnitCreate, unitFormSchema, type UnitFormValues } from "./unit.schema";
 
 const EMPTY: UnitFormValues = { code: "", name: "", is_active: true };
 
 export function UnitCreateDialog() {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const mutation = useCreateUnit();
   const form = useForm<UnitFormValues>({
@@ -31,7 +33,7 @@ export function UnitCreateDialog() {
   const onSubmit = (values: UnitFormValues) => {
     mutation.mutate(toUnitCreate(values), {
       onSuccess: () => {
-        toast.success("Единица измерения создана");
+        toast.success(t("unitForm.created"));
         form.reset(EMPTY);
         setOpen(false);
       },
@@ -50,19 +52,19 @@ export function UnitCreateDialog() {
       <DialogTrigger asChild>
         <Button>
           <Plus />
-          Добавить ЕИ
+          {t("units.addBtn")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Новая единица измерения</DialogTitle>
-          <DialogDescription>Например: шт — Штука.</DialogDescription>
+          <DialogTitle>{t("unitForm.createTitle")}</DialogTitle>
+          <DialogDescription>{t("unitForm.createDesc")}</DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <UnitFormFields form={form} mode="create" />
           <DialogFooter>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? "Сохранение…" : "Создать"}
+              {mutation.isPending ? t("common.saving") : t("unitForm.create")}
             </Button>
           </DialogFooter>
         </form>

@@ -17,8 +17,8 @@ import { roleLabel } from "@/shared/config/roles";
 import { UserCreateDialog } from "@/features/users/user-form/UserCreateDialog";
 import { UserEditDialog } from "@/features/users/user-form/UserEditDialog";
 import { ResetPasswordDialog } from "@/features/users/reset-password/ResetPasswordDialog";
+import { useT } from "@/shared/i18n/I18nContext";
 
-const L = (name: string) => fieldByName(userFields, name).label;
 const ALL = "__all__";
 const ROLE_OPTIONS = ["admin", "teacher", "worker"] as const;
 
@@ -31,6 +31,11 @@ const ROLE_OPTIONS = ["admin", "teacher", "worker"] as const;
  * archive-паттерн справочников здесь неприменимы (у users нет status).
  */
 export function UsersPage() {
+  const { t, lang } = useT();
+  const L = (name: string) => {
+    const f = fieldByName(userFields, name);
+    return f.labelKey ? t(f.labelKey) : f.label;
+  };
   const { page, size, get, setFilter, setPage } = usePageParams();
   const role = get("role");
   const isActive = get("is_active");
@@ -58,24 +63,30 @@ export function UsersPage() {
       render: (r) => <span className="font-mono text-[12.5px]">{r.username}</span>,
     },
     { key: "email", header: L("email"), render: (r) => r.email ?? "—" },
+    { key: "phone", header: L("phone"), render: (r) => r.phone ?? "—" },
     { key: "role", header: L("role"), render: (r) => <RoleBadge role={r.role} /> },
-    { key: "category", header: L("category"), render: (r) => categoryLabel(r.category) },
+    { key: "category", header: L("category"), render: (r) => categoryLabel(r.category, lang) },
     {
       key: "is_active",
       header: L("is_active"),
       render: (r) => <ActiveBadge isActive={r.is_active} />,
     },
+    {
+      key: "language",
+      header: L("language"),
+      render: (r) => (r.language === "uz" ? t("users.langUz") : t("users.langRu")),
+    },
   ];
 
   return (
     <CatalogScreen
-      title="Пользователи"
+      title={t("users.title")}
       actions={<UserCreateDialog />}
       filters={
         <>
           <div className="flex items-center gap-2">
             <Label htmlFor="filter-role" className="text-muted-foreground">
-              Роль
+              {t("users.filterRole")}
             </Label>
             <Select
               value={role ?? ALL}
@@ -85,10 +96,10 @@ export function UsersPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>Все</SelectItem>
+                <SelectItem value={ALL}>{t("filter.all")}</SelectItem>
                 {ROLE_OPTIONS.map((r) => (
                   <SelectItem key={r} value={r}>
-                    {roleLabel(r)}
+                    {roleLabel(r, lang)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -97,7 +108,7 @@ export function UsersPage() {
 
           <div className="flex items-center gap-2">
             <Label htmlFor="filter-is_active" className="text-muted-foreground">
-              Статус
+              {t("filter.status")}
             </Label>
             <Select
               value={isActive ?? ALL}
@@ -107,21 +118,21 @@ export function UsersPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>Все</SelectItem>
-                <SelectItem value="true">Активные</SelectItem>
-                <SelectItem value="false">В архиве</SelectItem>
+                <SelectItem value={ALL}>{t("filter.all")}</SelectItem>
+                <SelectItem value="true">{t("users.filterActive")}</SelectItem>
+                <SelectItem value="false">{t("users.filterArchived")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           <div className="flex items-center gap-2">
             <Label htmlFor="filter-q" className="text-muted-foreground">
-              Поиск
+              {t("common.search")}
             </Label>
             <Input
               id="filter-q"
               className="w-56"
-              placeholder="ФИО, логин или email"
+              placeholder={t("users.searchPlaceholder")}
               value={qInput}
               onChange={(e) => setQInput(e.target.value)}
             />
@@ -141,14 +152,14 @@ export function UsersPage() {
       }
     >
       <DataTable
-        caption="Пользователи системы"
+        caption={t("users.caption")}
         columns={columns}
         rows={data?.items ?? []}
         rowKey={(r) => r.id}
         isLoading={query.isLoading}
         isError={query.isError}
         onRetry={() => query.refetch()}
-        emptyText="Пользователей пока нет"
+        emptyText={t("users.empty")}
         emptyAction={<UserCreateDialog />}
         rowActions={(r) => (
           <>

@@ -30,3 +30,35 @@ export function useDisableIntegration() {
     },
   });
 }
+
+/**
+ * Кнопка «Kampus service» в меню бота: ссылка на отдельный бот.
+ * PUT /admin/integrations/telegram/kampus-service (admin). Сервер принимает
+ * @username / username / https://t.me/…, хранит ссылку; null — убрать кнопку.
+ */
+export function useUpdateTelegramKampusService() {
+  const qc = useQueryClient();
+  return useMutation<Integration, unknown, { link: string | null }>({
+    mutationFn: ({ link }) =>
+      api.put<Integration>("/admin/integrations/telegram/kampus-service", { link }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: integrationKeys.all });
+    },
+  });
+}
+
+/**
+ * IT-поддержка бота (вне спека15): chat_id служебной группы для форвардинга
+ * обращений. PUT /admin/integrations/telegram/support-group (admin) — не
+ * секрет, сохраняется как есть, без проверки токеном.
+ */
+export function useUpdateTelegramSupportGroup() {
+  const qc = useQueryClient();
+  return useMutation<Integration, unknown, { chatId: number | null }>({
+    mutationFn: ({ chatId }) =>
+      api.put<Integration>("/admin/integrations/telegram/support-group", { chat_id: chatId }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: integrationKeys.all });
+    },
+  });
+}

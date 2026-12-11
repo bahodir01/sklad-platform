@@ -17,6 +17,7 @@
 класса исключения httpx — сам токен/ключ в них не попадает ни в одной ветке.
 """
 
+import re
 from typing import Final
 
 import httpx
@@ -25,12 +26,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NotFoundError, ValidationError
-from app.modules.admin.models import IntegrationSetting
-from app.modules.admin.schemas import IntegrationRead
+from app.modules.admin.models import IntegrationSetting, PrintSettings
+from app.modules.admin.schemas import IntegrationRead, PrintSettingsUpdate
 from app.shared.crypto import decrypt_secret, encrypt_secret
 
 ALLOWED_KINDS: Final[frozenset[str]] = frozenset({"telegram", "ai_search"})
 _TELEGRAM_API_TIMEOUT_SECONDS: Final[float] = 10.0
+# IT-поддержка бота (вне спека15): support_group_chat_id имеет смысл только
+# для kind='telegram' — единственный kind, у которого есть Telegram-бот.
+_SUPPORT_GROUP_KIND: Final[str] = "telegram"
 # Требование спеки §5а: ключ ИИ-поиска — облегчённая проверка формата, без
 # реального вызова. Провайдер менялся (Anthropic → Google Gemini, см.
 # .feature-dev/15f-gemini-swap.md) — жёсткую привязку к вендорскому префиксу
@@ -40,6 +44,31 @@ _TELEGRAM_API_TIMEOUT_SECONDS: Final[float] = 10.0
 # длины: достаточно, чтобы отсечь пустой/обрезанный ввод, не будучи излишне
 # строгой к конкретному формату ключа.
 _AI_SEARCH_KEY_MIN_LEN: Final[int] = 20
+
+
+# Username Telegram-бота: 5–32 символа, латиница/цифры/_, начинается с буквы,
+# у ботов обязательно оканчивается на "bot" (core.telegram.org/bots/features).
+_BOT_USERNAME_RE: Final = re.compile(r"^[A-Za-z][A-Za-z0-9_]{3,30}[Bb][Oo][Tt]$")
+_TME_PREFIXES: Final = ("https://t.me/", "http://t.me/", "t.me/", "https://telegram.me/")
+
+
+def normalize_telegram_bot_link(value: str | None) -> str | None:
+    """«@kampus_bot» / «kampus_bot» / «https://t.me/kampus_bot» →
+    «https://t.me/kampus_bot». Пусто → None. Иначе — ValidationError с
+    готовым текстом для тостера."""
+    raw = (value or "").strip()
+    if not raw:
+        return None
+    for prefix in _TME_PREFIXES:
+        if raw.lower().startswith(prefix):
+            raw = raw[len(prefix):]
+            break
+    username = raw.removeprefix("@").split("?")[0].strip("/")
+    if not _BOT_USERNAME_RE.fullmatch(username):
+        raise ValidationError(
+            "Укажите username бота (например, @kampus_servis_bot) или ссылку https://t.me/…"
+        )
+    return f"https://t.me/{username}"
 
 
 def mask_secret(kind: str, plain: str) -> str:
@@ -91,6 +120,8 @@ class IntegrationService:
             is_enabled=setting.is_enabled,
             updated_at=setting.updated_at,
             masked_secret=masked,
+            support_group_chat_id=setting.support_group_chat_id,
+            kampus_service_link=setting.kampus_service_link,
         )
 
     async def list_all(self) -> list[IntegrationRead]:
@@ -139,6 +170,51 @@ class IntegrationService:
             return decrypt_secret(setting.secret_encrypted)
         except ValueError:
             return None
+
+    async def update_support_group_chat_id(
+        self, chat_id: int | None, *, admin_id: int
+    ) -> IntegrationRead:
+        """IT-поддержка бота (вне спека15): chat_id служебной группы для
+        форвардинга обращений (app/bot/handlers.py). Всегда пишет строку
+        kind='telegram' — единственный kind, у которого есть бот; ``chat_id
+        =None`` очищает значение (кнопка в боте вернётся к «не настроено»)."""
+        setting = await self._get(_SUPPORT_GROUP_KIND)
+        setting.support_group_chat_id = chat_id
+        setting.updated_by = admin_id
+        await self._commit()
+        await self._session.refresh(setting)
+        return self._to_read(setting)
+
+    async def get_support_group_chat_id(self) -> int | None:
+        """Для внутренних вызовов бота (app/bot/handlers.py) — НЕ HTTP-эндпоинт.
+        ``None``, если не задано (сид-строка) — вызывающий код трактует это
+        как «функция сейчас не настроена», не как ошибку."""
+        setting = await self._session.scalar(
+            select(IntegrationSetting).where(IntegrationSetting.kind == _SUPPORT_GROUP_KIND)
+        )
+        return setting.support_group_chat_id if setting is not None else None
+
+    async def update_kampus_service_link(
+        self, link: str | None, *, admin_id: int
+    ) -> IntegrationRead:
+        """Кнопка «Kampus service» в меню бота: ссылка на отдельный бот.
+        Принимает @username / username / https://t.me/<bot>, хранит ссылку.
+        Пусто/None — кнопку убрать."""
+        setting = await self._get(_SUPPORT_GROUP_KIND)
+        setting.kampus_service_link = normalize_telegram_bot_link(link)
+        setting.updated_by = admin_id
+        await self._commit()
+        await self._session.refresh(setting)
+        return self._to_read(setting)
+
+    async def get_kampus_service_link(self) -> str | None:
+        """Для бота (app/bot/handlers.py) — НЕ HTTP-эндпоинт. Читается на
+        каждый показ меню: смена ссылки в админке подхватывается без
+        рестарта бота."""
+        setting = await self._session.scalar(
+            select(IntegrationSetting).where(IntegrationSetting.kind == _SUPPORT_GROUP_KIND)
+        )
+        return setting.kampus_service_link if setting is not None else None
 
     async def disable(self, kind: str, *, admin_id: int) -> IntegrationRead:
         """Гасит интеграцию. Секрет НЕ стирается — повторный PUT включит заново
@@ -201,3 +277,22 @@ def _verify_ai_search_key(secret: str) -> str:
             "Похоже, это не ключ API — ключ слишком короткий"
         )
     return "Google Gemini"
+
+
+class PrintSettingsService:
+    """Реквизиты печатных бланков — одна строка print_settings (id = 1)."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def get(self) -> PrintSettings:
+        return await self._session.get(PrintSettings, 1)
+
+    async def update(self, payload: PrintSettingsUpdate, *, admin_id: int) -> PrintSettings:
+        ps = await self.get()
+        for field, value in payload.model_dump().items():
+            setattr(ps, field, value.strip())
+        ps.updated_by = admin_id
+        await self._session.commit()
+        await self._session.refresh(ps)
+        return ps

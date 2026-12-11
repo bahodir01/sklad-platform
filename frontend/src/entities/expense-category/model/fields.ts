@@ -18,6 +18,7 @@ export const expenseCategoryFields: FieldDescriptor[] = [
   {
     name: "name",
     label: "Вид расхода денег",
+    labelKey: "expenseCategoryField.name",
     input_type: "text",
     required: true,
     max: 100,
@@ -27,6 +28,7 @@ export const expenseCategoryFields: FieldDescriptor[] = [
   {
     name: "status",
     label: "Статус",
+    labelKey: "expenseCategoryField.status",
     input_type: "select",
     required: false,
     table_view: true,

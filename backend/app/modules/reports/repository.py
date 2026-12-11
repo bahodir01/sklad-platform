@@ -32,7 +32,7 @@ from app.modules.documents.models import (
     NotificationItem,
 )
 from app.modules.stock.models import StockBalance, StockMovement
-from app.shared.enums import CashDeskType, MovementDocType
+from app.shared.enums import CashDeskType, MovementDocType, UserCategory
 from app.shared.pagination import PageParams
 
 # Потолок строк одного синхронного экспорта. Синхронная генерация (Celery/Redis
@@ -340,9 +340,10 @@ class ReportsRepository:
 
     # ══════════════════ §8.2 ДДС (AP-8) ═════════════════════════════
 
-    async def desk_by_type(self, desk_type: CashDeskType) -> CashDesk | None:
+    async def main_desk(self) -> CashDesk | None:
+        """Единая касса (миграция 0011)."""
         return await self._session.scalar(
-            select(CashDesk).where(CashDesk.type == desk_type)
+            select(CashDesk).where(CashDesk.type == CashDeskType.main)
         )
 
     async def desk_balances(self) -> list[CashDesk]:
@@ -353,6 +354,7 @@ class ReportsRepository:
         self,
         *,
         cash_desk_id: int,
+        employee_category: UserCategory | None = None,
         expense_category_id: int | None,
         employee_id: int | None,
         date_from: dt.date | None,
@@ -380,10 +382,11 @@ class ReportsRepository:
                 MoneyExpense.expense_category_id == ExpenseCategory.id,
             )
         )
-        # §8.2/AP-8: фильтр по категории ОБЯЗАТЕЛЕН. Категория (teacher|worker)
-        # разрешается в кассу этой категории — money_expense.cash_desk_id ложится
-        # на индекс ix_money_expense_cash_desk_date (архитектура §4).
+        # Касса единая (миграция 0011); категория сотрудника — необязательный
+        # фильтр расходов (teacher|worker), кассу она больше не определяет.
         filters: list[Any] = [MoneyExpense.cash_desk_id == cash_desk_id]
+        if employee_category is not None:
+            filters.append(User.category == employee_category)
         if expense_category_id is not None:  # «вид расхода»
             filters.append(MoneyExpense.expense_category_id == expense_category_id)
         if employee_id is not None:  # «сотрудник»
@@ -401,6 +404,7 @@ class ReportsRepository:
         params: PageParams,
         *,
         cash_desk_id: int,
+        employee_category: UserCategory | None = None,
         expense_category_id: int | None = None,
         employee_id: int | None = None,
         date_from: dt.date | None = None,
@@ -408,6 +412,7 @@ class ReportsRepository:
     ) -> tuple[list[Any], int]:
         stmt = self._cashflow_stmt(
             cash_desk_id=cash_desk_id,
+            employee_category=employee_category,
             expense_category_id=expense_category_id,
             employee_id=employee_id,
             date_from=date_from,
@@ -427,6 +432,7 @@ class ReportsRepository:
         self,
         *,
         cash_desk_id: int,
+        employee_category: UserCategory | None = None,
         expense_category_id: int | None = None,
         employee_id: int | None = None,
         date_from: dt.date | None = None,
@@ -434,6 +440,7 @@ class ReportsRepository:
     ) -> list[Any]:
         stmt = self._cashflow_stmt(
             cash_desk_id=cash_desk_id,
+            employee_category=employee_category,
             expense_category_id=expense_category_id,
             employee_id=employee_id,
             date_from=date_from,
@@ -445,15 +452,22 @@ class ReportsRepository:
         self,
         *,
         cash_desk_id: int,
+        employee_category: UserCategory | None = None,
         expense_category_id: int | None = None,
         employee_id: int | None = None,
         date_from: dt.date | None = None,
         date_to: dt.date | None = None,
     ) -> CashflowTotals:
-        """Итоги за период (ТЗ §8.2). Приход — по кассе категории за период
+        """Итоги за период (ТЗ §8.2). Приход — по единой кассе за период
         (money_income не имеет сотрудника/вида расхода, поэтому эти фильтры к
         приходу не применяются). Расход — по всему отфильтрованному множеству."""
         exp_filters: list[Any] = [MoneyExpense.cash_desk_id == cash_desk_id]
+        if employee_category is not None:
+            exp_filters.append(
+                MoneyExpense.employee_id.in_(
+                    select(User.id).where(User.category == employee_category)
+                )
+            )
         if expense_category_id is not None:
             exp_filters.append(MoneyExpense.expense_category_id == expense_category_id)
         if employee_id is not None:

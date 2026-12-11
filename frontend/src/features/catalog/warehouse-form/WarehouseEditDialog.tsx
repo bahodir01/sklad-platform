@@ -18,6 +18,7 @@ import {
 } from "@/shared/ui/dialog";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { applyApiError } from "@/shared/lib/apply-api-error";
+import { useT } from "@/shared/i18n/I18nContext";
 import { WarehouseFormFields } from "./WarehouseFormFields";
 import { toWarehouseUpdate, warehouseFormSchema, type WarehouseFormValues } from "./warehouse.schema";
 
@@ -26,6 +27,7 @@ import { toWarehouseUpdate, warehouseFormSchema, type WarehouseFormValues } from
  * (в списке его нет — get_index=false, К-H). Пока грузится — скелет в теле.
  */
 export function WarehouseEditDialog({ row }: { row: Warehouse }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const detail = useWarehouse(row.id, open);
   const mutation = useUpdateWarehouse();
@@ -59,7 +61,7 @@ export function WarehouseEditDialog({ row }: { row: Warehouse }) {
       { id: row.id, body: toWarehouseUpdate(values) },
       {
         onSuccess: () => {
-          toast.success("Изменения сохранены");
+          toast.success(t("common.changesSaved"));
           setOpen(false);
         },
         onError: (error) => applyApiError(error, form.setError),
@@ -70,15 +72,15 @@ export function WarehouseEditDialog({ row }: { row: Warehouse }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={`Изменить склад ${row.code}`}>
+        <Button variant="ghost" size="sm" aria-label={t("warehouseForm.editAria", { code: row.code })}>
           <Pencil />
-          Изменить
+          {t("common.edit")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Склад: {row.code}</DialogTitle>
-          <DialogDescription>Измените данные склада и сохраните.</DialogDescription>
+          <DialogTitle>{t("warehouseForm.editTitle", { code: row.code })}</DialogTitle>
+          <DialogDescription>{t("warehouseForm.editDesc")}</DialogDescription>
         </DialogHeader>
         {detail.isLoading ? (
           <div className="space-y-4" aria-busy="true">
@@ -89,9 +91,9 @@ export function WarehouseEditDialog({ row }: { row: Warehouse }) {
           </div>
         ) : detail.isError ? (
           <div className="py-6 text-center">
-            <p className="mb-3 text-sm text-muted-foreground">Не удалось загрузить склад.</p>
+            <p className="mb-3 text-sm text-muted-foreground">{t("warehouses.loadError")}</p>
             <Button variant="outline" size="sm" onClick={() => detail.refetch()}>
-              Повторить
+              {t("common.retry")}
             </Button>
           </div>
         ) : (
@@ -99,7 +101,7 @@ export function WarehouseEditDialog({ row }: { row: Warehouse }) {
             <WarehouseFormFields form={form} mode="update" />
             <DialogFooter>
               <Button type="submit" disabled={mutation.isPending}>
-                {mutation.isPending ? "Сохранение…" : "Сохранить"}
+                {mutation.isPending ? t("common.saving") : t("common.save")}
               </Button>
             </DialogFooter>
           </form>

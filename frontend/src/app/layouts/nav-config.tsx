@@ -16,10 +16,14 @@ import {
   Network,
   Users,
   Plug,
+  LifeBuoy,
+  Stamp,
+  Megaphone,
   type LucideIcon,
 } from "lucide-react";
 import type { UserRole } from "@/shared/api/model-types";
 import { ROUTES } from "@/shared/config/routes";
+import type { TranslationKey } from "@/shared/i18n/translations";
 
 /**
  * URL графа codebase-memory (родной UI индексатора). Настраивается через
@@ -31,6 +35,9 @@ export const CODEBASE_GRAPH_URL: string =
 
 export interface NavItem {
   label: string;
+  /** Вне спека15: если задан, AppSidebar рендерит перевод (ru|uz) вместо
+   * `label` — заполнено только для экранов, переведённых в Фазе 1. */
+  labelKey?: TranslationKey;
   to: string;
   icon: LucideIcon;
   /** Роли, которым пункт виден. undefined — виден всем аутентифицированным. */
@@ -44,6 +51,8 @@ export interface NavItem {
 export interface NavSection {
   /** Заголовок группы (undefined — верхние пункты без группы). */
   title?: string;
+  /** Вне спека15: если задан, AppSidebar рендерит перевод вместо `title`. */
+  titleKey?: TranslationKey;
   items: NavItem[];
 }
 
@@ -56,54 +65,64 @@ export interface NavSection {
 export const NAV_SECTIONS: NavSection[] = [
   {
     items: [
-      { label: "Выдачи товара", to: ROUTES.toPrint, icon: Printer, roles: ["admin"], badgeKey: "toPrint" },
-      { label: "Реестр передачи", to: ROUTES.registry, icon: ClipboardList, roles: ["admin"] },
-      { label: "Мои заявки", to: ROUTES.myRequests, icon: FileText, roles: ["teacher", "worker"] },
-      { label: "Мои расходы", to: ROUTES.myExpenses, icon: Wallet, roles: ["teacher", "worker"] },
+      { label: "Выдачи товара", labelKey: "nav.toPrint", to: ROUTES.toPrint, icon: Printer, roles: ["admin"], badgeKey: "toPrint" },
+      { label: "Реестр передачи", labelKey: "nav.registry", to: ROUTES.registry, icon: ClipboardList, roles: ["admin"] },
+      { label: "Мои заявки", labelKey: "nav.myRequests", to: ROUTES.myRequests, icon: FileText, roles: ["teacher", "worker"] },
+      { label: "Мои расходы", labelKey: "nav.myExpenses", to: ROUTES.myExpenses, icon: Wallet, roles: ["teacher", "worker"] },
     ],
   },
   {
     title: "Документы",
+    titleKey: "nav.documentsSection",
     items: [
-      { label: "Уведомления", to: ROUTES.notifications, icon: Bell, roles: ["admin"] },
-      { label: "Приобретения", to: ROUTES.acquisitions, icon: PlusCircle, roles: ["admin"] },
-      { label: "Перемещения", to: ROUTES.transfers, icon: ArrowLeftRight, roles: ["admin"] },
-      { label: "Списание (порча/брак)", to: ROUTES.writeoffs, icon: PackageMinus, roles: ["admin"] },
+      { label: "Уведомления", labelKey: "nav.notifications", to: ROUTES.notifications, icon: Bell, roles: ["admin"] },
+      { label: "Приобретения", labelKey: "nav.acquisitions", to: ROUTES.acquisitions, icon: PlusCircle, roles: ["admin"] },
+      { label: "Перемещения", labelKey: "nav.transfers", to: ROUTES.transfers, icon: ArrowLeftRight, roles: ["admin"] },
+      { label: "Списание (порча/брак)", labelKey: "nav.writeoffs", to: ROUTES.writeoffs, icon: PackageMinus, roles: ["admin"] },
     ],
   },
   {
     title: "Деньги",
+    titleKey: "nav.moneySection",
     items: [
-      { label: "Кассы", to: ROUTES.cash, icon: Coins, roles: ["admin"] },
-      { label: "Передача расходов", to: ROUTES.cashExpenses, icon: Send, roles: ["admin"] },
+      { label: "Кассы", labelKey: "nav.cash", to: ROUTES.cash, icon: Coins, roles: ["admin"] },
+      { label: "Передача расходов", labelKey: "nav.cashExpenses", to: ROUTES.cashExpenses, icon: Send, roles: ["admin"] },
     ],
   },
   {
     title: "Отчёты",
-    items: [{ label: "Отчёты", to: ROUTES.reports, icon: BarChart3, roles: ["admin"] }],
+    titleKey: "nav.reportsSection",
+    items: [{ label: "Отчёты", labelKey: "nav.reports", to: ROUTES.reports, icon: BarChart3, roles: ["admin"] }],
   },
   {
     title: "Администрирование",
+    titleKey: "nav.adminSection",
     items: [
-      { label: "Пользователи", to: ROUTES.users, icon: Users, roles: ["admin"] },
-      { label: "Интеграции", to: ROUTES.integrations, icon: Plug, roles: ["admin"] },
+      { label: "Пользователи", labelKey: "nav.users", to: ROUTES.users, icon: Users, roles: ["admin"] },
+      { label: "Интеграции", labelKey: "nav.integrations", to: ROUTES.integrations, icon: Plug, roles: ["admin"] },
+      { label: "Рассылка в группы", labelKey: "nav.groupNotifier", to: ROUTES.groupNotifier, icon: Megaphone, roles: ["admin"] },
+      { label: "Реквизиты бланков", labelKey: "nav.printSettings", to: ROUTES.printSettings, icon: Stamp, roles: ["admin"] },
+      { label: "Журнал IT-поддержки", labelKey: "nav.supportMessages", to: ROUTES.supportMessages, icon: LifeBuoy, roles: ["admin"] },
     ],
   },
   {
     title: "Справочники",
+    titleKey: "nav.catalogSection",
     items: [
-      { label: "Номенклатура", to: ROUTES.products, icon: Package },
-      { label: "Единицы измерения", to: ROUTES.units, icon: Ruler },
-      { label: "Склады", to: ROUTES.warehouses, icon: Warehouse },
-      { label: "Типы расхода товара", to: ROUTES.expenseTypes, icon: PackageMinus },
-      { label: "Виды расхода денег", to: ROUTES.expenseCategories, icon: Coins },
+      { label: "Номенклатура", labelKey: "nav.products", to: ROUTES.products, icon: Package },
+      { label: "Единицы измерения", labelKey: "nav.units", to: ROUTES.units, icon: Ruler },
+      { label: "Склады", labelKey: "nav.warehouses", to: ROUTES.warehouses, icon: Warehouse },
+      { label: "Типы расхода товара", labelKey: "nav.expenseTypes", to: ROUTES.expenseTypes, icon: PackageMinus },
+      { label: "Виды расхода денег", labelKey: "nav.expenseCategories", to: ROUTES.expenseCategories, icon: Coins },
     ],
   },
   {
     title: "Разработка",
+    titleKey: "nav.devSection",
     items: [
       {
         label: "Граф кодовой базы",
+        labelKey: "nav.codebaseGraph",
         to: CODEBASE_GRAPH_URL,
         icon: Network,
         roles: ["admin"],

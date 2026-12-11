@@ -1,6 +1,7 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import type { FieldAria } from "@/shared/ui/form-field";
 import { useActiveExpenseCategories } from "../api/queries";
+import { useT } from "@/shared/i18n/I18nContext";
 
 interface ExpenseCategorySelectProps {
   value: number | undefined;
@@ -24,6 +25,7 @@ export function ExpenseCategorySelect({
   disabled,
   allowEmpty,
 }: ExpenseCategorySelectProps) {
+  const { t } = useT();
   const { data, isLoading } = useActiveExpenseCategories();
   const items = data?.items ?? [];
 
@@ -42,10 +44,10 @@ export function ExpenseCategorySelect({
         aria-describedby={aria?.["aria-describedby"]}
         aria-required={aria?.["aria-required"]}
       >
-        <SelectValue placeholder={isLoading ? "Загрузка…" : "Выберите вид расхода"} />
+        <SelectValue placeholder={isLoading ? t("common.loading") : t("select.expenseCategoryPlaceholder")} />
       </SelectTrigger>
       <SelectContent>
-        {allowEmpty ? <SelectItem value={ALL}>Все виды</SelectItem> : null}
+        {allowEmpty ? <SelectItem value={ALL}>{t("select.expenseCategoryAll")}</SelectItem> : null}
         {items.map((c) => (
           <SelectItem key={c.id} value={String(c.id)}>
             {c.name}

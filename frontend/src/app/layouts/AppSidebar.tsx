@@ -2,6 +2,7 @@ import { NavLink } from "react-router-dom";
 import { cn } from "@/shared/lib/utils";
 import { useMe } from "@/entities/session/api/use-me";
 import { useRequestsCount } from "@/entities/request/api/queries";
+import { useT } from "@/shared/i18n/I18nContext";
 import { NAV_SECTIONS, type NavItem } from "./nav-config";
 
 /**
@@ -12,6 +13,7 @@ import { NAV_SECTIONS, type NavItem } from "./nav-config";
  */
 export function AppSidebar({ collapsed }: { collapsed: boolean }) {
   const { data: me } = useMe();
+  const { t } = useT();
   const role = me?.role;
   const isAdmin = role === "admin";
   // Бейдж «Выдачи товара» = число заявок, ждущих выдачи (спека13 §5).
@@ -22,6 +24,8 @@ export function AppSidebar({ collapsed }: { collapsed: boolean }) {
 
   const badgeFor = (item: NavItem): number | undefined =>
     item.badgeKey === "toPrint" ? toPrintCount : undefined;
+
+  const labelOf = (item: NavItem): string => (item.labelKey ? t(item.labelKey) : item.label);
 
   return (
     <aside
@@ -54,17 +58,18 @@ export function AppSidebar({ collapsed }: { collapsed: boolean }) {
             <div key={section.title ?? `top-${si}`} className="mb-1">
               {section.title && !collapsed && (
                 <div className="px-2.5 pb-1 pt-3 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {section.title}
+                  {section.titleKey ? t(section.titleKey) : section.title}
                 </div>
               )}
               {items.map((item) => {
                 const Icon = item.icon;
                 const badge = badgeFor(item);
+                const label = labelOf(item);
 
                 const inner = (
                   <>
                     <Icon className="h-4 w-4 flex-none opacity-90" aria-hidden="true" />
-                    {!collapsed && <span className="truncate">{item.label}</span>}
+                    {!collapsed && <span className="truncate">{label}</span>}
                     {!collapsed && badge != null && badge > 0 && (
                       <span
                         className="ml-auto grid h-[19px] min-w-[19px] place-items-center rounded-full bg-warning px-1.5 text-[11px] font-bold tabular-nums text-warning-foreground"
@@ -90,7 +95,7 @@ export function AppSidebar({ collapsed }: { collapsed: boolean }) {
                       href={item.to}
                       target="_blank"
                       rel="noopener noreferrer"
-                      title={collapsed ? item.label : undefined}
+                      title={collapsed ? label : undefined}
                       className={baseClass}
                     >
                       {inner}
@@ -102,7 +107,7 @@ export function AppSidebar({ collapsed }: { collapsed: boolean }) {
                   <NavLink
                     key={item.to}
                     to={item.to}
-                    title={collapsed ? item.label : undefined}
+                    title={collapsed ? label : undefined}
                     className={({ isActive }) =>
                       cn(
                         baseClass,

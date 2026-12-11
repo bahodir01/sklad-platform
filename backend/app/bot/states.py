@@ -27,3 +27,10 @@ class ExpenseStates(StatesGroup):
     entering_description = State()
     waiting_photo = State()
     confirming = State()
+
+
+class SupportStates(StatesGroup):
+    """Диалог «IT-проблема» — форвардинг обращения в служебную группу (вне
+    спека15, см. app/bot/handlers.py)."""
+
+    entering_message = State()

@@ -70,6 +70,18 @@ async def _watch_and_stop(dispatcher: Dispatcher) -> None:
 
 async def run() -> None:
     logging.basicConfig(level=logging.INFO)
+
+    # Диспетчер и роутер создаются ОДИН раз на весь процесс, а не на каждую
+    # итерацию цикла ниже: aiogram запрещает повторно прикрепить один и тот
+    # же Router-объект (handlers.router — модульный синглтон) к новому
+    # Dispatcher (``RuntimeError: Router is already attached``, падало на
+    # 2-й попытке polling — напр. после временного сбоя сети или выключения
+    # интеграции админом и последующего включения обратно). Токен меняется
+    # только через Bot (пересоздаётся ниже) — ни MemoryStorage, ни набор
+    # хендлеров от токена не зависят.
+    dispatcher = Dispatcher(storage=MemoryStorage())
+    dispatcher.include_router(router)
+
     while True:
         token = await _get_telegram_token()
         if token is None:
@@ -86,8 +98,6 @@ async def run() -> None:
         # Telegram (напр. "<", "*"). Простой текст безопаснее принудительного
         # форматирования.
         bot = Bot(token=token)
-        dispatcher = Dispatcher(storage=MemoryStorage())
-        dispatcher.include_router(router)
 
         watcher = asyncio.create_task(_watch_and_stop(dispatcher))
         try:

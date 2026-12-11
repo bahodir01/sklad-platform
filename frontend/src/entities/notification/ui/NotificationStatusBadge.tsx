@@ -1,4 +1,6 @@
 import { Badge } from "@/shared/ui/badge";
+import { useT } from "@/shared/i18n/I18nContext";
+import type { TranslationKey } from "@/shared/i18n/translations";
 import type { NotificationStatus } from "../model/types";
 
 /**
@@ -6,15 +8,19 @@ import type { NotificationStatus } from "../model/types";
  *   draft → серый · in_progress → синий · closed → зелёный.
  * Цвет не единственный сигнал — рядом текст (§11).
  */
-const MAP: Record<NotificationStatus, { label: string; variant: "muted" | "info" | "success" }> = {
-  draft: { label: "Черновик", variant: "muted" },
-  in_progress: { label: "В работе", variant: "info" },
-  closed: { label: "Закрыто", variant: "success" },
+const VARIANT: Record<NotificationStatus, "muted" | "info" | "success"> = {
+  draft: "muted",
+  in_progress: "info",
+  closed: "success",
+};
+
+const LABEL_KEY: Record<NotificationStatus, TranslationKey> = {
+  draft: "notificationStatus.draft",
+  in_progress: "notificationStatus.in_progress",
+  closed: "notificationStatus.closed",
 };
 
 export function NotificationStatusBadge({ status }: { status: NotificationStatus }) {
-  const s = MAP[status];
-  return <Badge variant={s.variant}>{s.label}</Badge>;
+  const { t } = useT();
+  return <Badge variant={VARIANT[status]}>{t(LABEL_KEY[status])}</Badge>;
 }
-
-export const notificationStatusLabel = (s: NotificationStatus): string => MAP[s].label;

@@ -573,7 +573,7 @@ class IssuanceService:
                 "employee": employee,
                 "warehouse": warehouse,
                 "items": items_ctx,
-                "org": build_org_context(),
+                "org": await build_org_context(self._session),
             },
         )
 
@@ -621,7 +621,7 @@ class IssuanceService:
             )
         return render_template(
             "signature_batch.html",
-            {"batch": batch, "sections": sections, "org": build_org_context()},
+            {"batch": batch, "sections": sections, "org": await build_org_context(self._session)},
         )
 
     async def _render_and_store(self, req: Request) -> tuple[bytes | None, str]:

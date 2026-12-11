@@ -42,13 +42,12 @@ async def test_income_credits_desk_balance(session):
         await CashService(s).create_income(
             author_id=c.ADMIN_ID,
             payload=MoneyIncomeCreate(
-                cash_desk_id=c.CASH_DESK_TEACHER,
                 amount=Decimal("1000000"),
                 date=TODAY,
                 comment="пополнение",
             ),
         )
-    assert await _desk_balance(session, c.CASH_DESK_TEACHER) == Decimal("1000000.00")
+    assert await _desk_balance(session, c.CASH_DESK) == Decimal("1000000.00")
 
 
 async def test_expense_ok_debits_desk_and_stores_receipt(session, expense_category):
@@ -56,7 +55,7 @@ async def test_expense_ok_debits_desk_and_stores_receipt(session, expense_catego
         await CashService(s).create_income(
             author_id=c.ADMIN_ID,
             payload=MoneyIncomeCreate(
-                cash_desk_id=c.CASH_DESK_TEACHER, amount=Decimal("1000000"), date=TODAY
+                amount=Decimal("1000000"), date=TODAY
             ),
         )
     async with SessionLocal() as s:
@@ -71,8 +70,8 @@ async def test_expense_ok_debits_desk_and_stores_receipt(session, expense_catego
             ),
             receipt_bytes=PNG,
         )
-    assert await _desk_balance(session, c.CASH_DESK_TEACHER) == Decimal("700000.00")
-    assert exp.cash_desk_id == c.CASH_DESK_TEACHER
+    assert await _desk_balance(session, c.CASH_DESK) == Decimal("700000.00")
+    assert exp.cash_desk_id == c.CASH_DESK
     assert exp.receipt_url
 
 
@@ -83,7 +82,7 @@ async def test_expense_insufficient_funds_leaves_balance_intact(session, expense
         await CashService(s).create_income(
             author_id=c.ADMIN_ID,
             payload=MoneyIncomeCreate(
-                cash_desk_id=c.CASH_DESK_TEACHER, amount=Decimal("700000"), date=TODAY
+                amount=Decimal("700000"), date=TODAY
             ),
         )
 
@@ -101,7 +100,7 @@ async def test_expense_insufficient_funds_leaves_balance_intact(session, expense
                 receipt_bytes=PNG,
             )
 
-    assert await _desk_balance(session, c.CASH_DESK_TEACHER) == Decimal("700000.00")
+    assert await _desk_balance(session, c.CASH_DESK) == Decimal("700000.00")
     row = await session.execute(text("SELECT count(*) FROM money_expense"))
     assert row.scalar_one() == 0
 
@@ -111,10 +110,10 @@ async def test_expense_without_receipt_rejected_inv7(session, expense_category):
         await CashService(s).create_income(
             author_id=c.ADMIN_ID,
             payload=MoneyIncomeCreate(
-                cash_desk_id=c.CASH_DESK_TEACHER, amount=Decimal("100000"), date=TODAY
+                amount=Decimal("100000"), date=TODAY
             ),
         )
-    before = await _desk_balance(session, c.CASH_DESK_TEACHER)
+    before = await _desk_balance(session, c.CASH_DESK)
 
     with pytest.raises(ValidationError) as exc_info:
         async with SessionLocal() as s:
@@ -130,7 +129,7 @@ async def test_expense_without_receipt_rejected_inv7(session, expense_category):
                 receipt_bytes=b"",
             )
     assert exc_info.value.code == "receipt_required"
-    assert await _desk_balance(session, c.CASH_DESK_TEACHER) == before
+    assert await _desk_balance(session, c.CASH_DESK) == before
 
 
 async def test_expense_bad_receipt_type_rejected(session, expense_category):
@@ -139,7 +138,7 @@ async def test_expense_bad_receipt_type_rejected(session, expense_category):
         await CashService(s).create_income(
             author_id=c.ADMIN_ID,
             payload=MoneyIncomeCreate(
-                cash_desk_id=c.CASH_DESK_TEACHER, amount=Decimal("100000"), date=TODAY
+                amount=Decimal("100000"), date=TODAY
             ),
         )
     with pytest.raises(ValidationError) as exc_info:
@@ -158,39 +157,48 @@ async def test_expense_bad_receipt_type_rejected(session, expense_category):
     assert exc_info.value.code == "receipt_bad_type"
 
 
-async def test_expense_desk_is_server_determined_sv6(session, expense_category, worker_user):
-    """SV-6: учитель не может выбрать кассу — MoneyExpenseSubmission
-    физически не содержит cash_desk_id. Расход учителя обязан лечь на
-    кассу teacher, касса worker должна остаться нетронутой."""
+async def test_teacher_and_worker_spend_from_single_desk(
+    session, expense_category, worker_user
+):
+    """Единая касса: расходы учителя и работника ложатся на одну кассу и
+    списываются с одного баланса; клиент кассу не выбирает."""
     async with SessionLocal() as s:
         await CashService(s).create_income(
             author_id=c.ADMIN_ID,
-            payload=MoneyIncomeCreate(
-                cash_desk_id=c.CASH_DESK_TEACHER, amount=Decimal("100000"), date=TODAY
-            ),
+            payload=MoneyIncomeCreate(amount=Decimal("100000"), date=TODAY),
         )
-    worker_before = await _desk_balance(session, c.CASH_DESK_WORKER)
 
     async with SessionLocal() as s:
-        user = await _get_user(s, c.TEACHER_ID)
-        exp = await CashService(s).create_expense(
-            user=user,
+        teacher = await _get_user(s, c.TEACHER_ID)
+        exp_t = await CashService(s).create_expense(
+            user=teacher,
             payload=MoneyExpenseSubmission(
                 expense_category_id=expense_category,
                 amount=Decimal("50000"),
-                description="SV-6 проверка",
+                description="учитель",
+                date=TODAY,
+            ),
+            receipt_bytes=PNG,
+        )
+    async with SessionLocal() as s:
+        worker = await _get_user(s, worker_user)
+        exp_w = await CashService(s).create_expense(
+            user=worker,
+            payload=MoneyExpenseSubmission(
+                expense_category_id=expense_category,
+                amount=Decimal("30000"),
+                description="работник",
                 date=TODAY,
             ),
             receipt_bytes=PNG,
         )
 
-    assert exp.cash_desk_id == c.CASH_DESK_TEACHER
-    assert await _desk_balance(session, c.CASH_DESK_WORKER) == worker_before
+    assert exp_t.cash_desk_id == exp_w.cash_desk_id == c.CASH_DESK
+    assert await _desk_balance(session, c.CASH_DESK) == Decimal("20000.00")
 
 
 async def test_admin_cannot_create_own_expense(session, expense_category):
-    """SV-6 edge case: admin.category IS NULL (INV-9) — нет своей кассы,
-    расход из кассы сотрудника недоступен администратору."""
+    """Расход из кассы оформляют сотрудники — администратору недоступно."""
     from app.core.exceptions import ForbiddenError
 
     with pytest.raises(ForbiddenError):
@@ -217,7 +225,7 @@ async def test_concurrent_expenses_do_not_overdraw_desk(session, new_session, ex
         await CashService(s).create_income(
             author_id=c.ADMIN_ID,
             payload=MoneyIncomeCreate(
-                cash_desk_id=c.CASH_DESK_TEACHER, amount=Decimal("700000"), date=TODAY
+                amount=Decimal("700000"), date=TODAY
             ),
         )
 
@@ -242,7 +250,7 @@ async def test_concurrent_expenses_do_not_overdraw_desk(session, new_session, ex
     results = await asyncio.gather(spend("A"), spend("B"))
 
     assert sorted(results) == ["insufficient", "ok"], f"получили {results}"
-    balance = await _desk_balance(session, c.CASH_DESK_TEACHER)
+    balance = await _desk_balance(session, c.CASH_DESK)
     assert balance == Decimal("300000.00")  # 700000 − ровно одно списание 400000
     assert balance >= Decimal("0")  # INV-8: никогда не в минус
 
@@ -252,13 +260,13 @@ async def test_list_my_expenses_is_row_level_scoped(session, expense_category, w
         await CashService(s).create_income(
             author_id=c.ADMIN_ID,
             payload=MoneyIncomeCreate(
-                cash_desk_id=c.CASH_DESK_TEACHER, amount=Decimal("100000"), date=TODAY
+                amount=Decimal("100000"), date=TODAY
             ),
         )
         await CashService(s).create_income(
             author_id=c.ADMIN_ID,
             payload=MoneyIncomeCreate(
-                cash_desk_id=c.CASH_DESK_WORKER, amount=Decimal("100000"), date=TODAY
+                amount=Decimal("100000"), date=TODAY
             ),
         )
     async with SessionLocal() as s:
@@ -301,7 +309,7 @@ async def _make_expense(amount: str, expense_category: int) -> int:
         await CashService(s).create_income(
             author_id=c.ADMIN_ID,
             payload=MoneyIncomeCreate(
-                cash_desk_id=c.CASH_DESK_TEACHER, amount=Decimal("1000000"), date=TODAY
+                amount=Decimal("1000000"), date=TODAY
             ),
         )
     async with SessionLocal() as s:
@@ -397,8 +405,8 @@ async def test_cash_desks_balance_check_enforced_at_db_level(session):
         async with SessionLocal() as s:
             await s.execute(
                 text("UPDATE cash_desks SET balance = -1 WHERE id = :i"),
-                {"i": c.CASH_DESK_TEACHER},
+                {"i": c.CASH_DESK},
             )
             await s.commit()
 
-    assert await _desk_balance(session, c.CASH_DESK_TEACHER) == Decimal("0.00")
+    assert await _desk_balance(session, c.CASH_DESK) == Decimal("0.00")

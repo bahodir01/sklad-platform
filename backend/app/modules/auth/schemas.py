@@ -14,6 +14,8 @@
   role              |     ✓     |     ✓      |   ✓    |   ✓
   category          |     ✓     |     ✓      |   ✓    |   ✓
   is_active         |     ✓     |     ✓      |        |   ✓    ← ставится только через update
+  can_submit_expenses|   ✓     |     ✓      |   ✓    |   ✓    ← вне спека15, modules/cash/service.py
+  language          |     ✓     |     ✓      |   ✓    |   ✓    ← вне спека15, тж. PATCH /auth/me (сам себе)
   created_at        |           |     ✓      |        |        ← только в детали
   telegram_chat_id  |           |     ✓      |        |        ← сервисное, пишет только бот
 """
@@ -23,12 +25,7 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.shared.enums import UserCategory, UserRole
-
-# спека15 §2: тот же формат, что ck_users_phone_format в БД (только цифры
-# с ведущим '+', 9..15 цифр). Дубль здесь — не защита (её даёт CHECK), а
-# внятная ошибка валидации вместо 500 от IntegrityError.
-PHONE_PATTERN = r"^\+\d{9,15}$"
+from app.shared.enums import Language, UserCategory, UserRole
 
 
 class UserList(BaseModel):
@@ -44,6 +41,8 @@ class UserList(BaseModel):
     role: UserRole
     category: UserCategory | None
     is_active: bool
+    can_submit_expenses: bool
+    language: Language
 
 
 class UserRead(BaseModel):
@@ -62,6 +61,8 @@ class UserRead(BaseModel):
     role: UserRole
     category: UserCategory | None
     is_active: bool
+    can_submit_expenses: bool
+    language: Language
     created_at: dt.datetime
     telegram_chat_id: int | None
 
@@ -98,12 +99,18 @@ class UserCreate(BaseModel):
     # М7/ОВ-12: формат и домен (@npuu.uz, settings.email_domain) проверяет
     # СЕРВИС users, не схема: домен — конфигурация, а схема настроек не знает.
     email: str | None = Field(default=None, max_length=255)
-    # спека15 §2: телефон для привязки Telegram-бота. Нормализацию
-    # (пробелы/скобки/локальные форматы ввода) делает сервис users при
-    # сохранении — здесь только формат-заслон, зеркалящий CHECK в БД.
-    phone: str | None = Field(default=None, max_length=20, pattern=PHONE_PATTERN)
+    # спека15 §2: телефон для привязки Telegram-бота. Формат НЕ проверяется
+    # здесь (pattern) — ввод человеческий (пробелы/скобки/00-префикс),
+    # нормализацию и финальную проверку делает UsersService (см.
+    # app/shared/phone.py), тем же способом, что и для email/домена ниже.
+    phone: str | None = Field(default=None, max_length=32)
     role: UserRole
     category: UserCategory | None = None
+    # Вне спека15 (modules/cash/service.py): точечный запрет «Расход денег»
+    # по конкретному человеку. По умолчанию разрешено — не по категории.
+    can_submit_expenses: bool = True
+    # Вне спека15: язык интерфейса (сайт/бот/ошибки API). uz — лотин.
+    language: Language = Language.ru
     password: str = Field(min_length=8, max_length=128, repr=False)
 
     @model_validator(mode="after")
@@ -125,10 +132,25 @@ class UserUpdate(BaseModel):
 
     full_name: str | None = Field(default=None, min_length=1, max_length=255)
     email: str | None = Field(default=None, max_length=255)
-    phone: str | None = Field(default=None, max_length=20, pattern=PHONE_PATTERN)
+    phone: str | None = Field(default=None, max_length=32)
     role: UserRole | None = None
     category: UserCategory | None = None
     is_active: bool | None = None
+    can_submit_expenses: bool | None = None
+    language: Language | None = None
+
+
+class MyLanguageUpdate(BaseModel):
+    """`PATCH /auth/me` — сотрудник меняет СЕБЕ ТОЛЬКО язык интерфейса.
+
+    Не `UserUpdate`: тот роутер (`PATCH /users/{id}`) — только admin, любые
+    поля, чужая учётка. Здесь наоборот — узкая самообслуживающая ручка, чтобы
+    сотрудник, которому неудобно на русском, сам переключился на узбекский,
+    не дожидаясь администратора."""
+
+    __contract_table__ = None
+
+    language: Language
 
 
 # ── Аутентификация ──────────────────────────────────────────────────

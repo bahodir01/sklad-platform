@@ -24,6 +24,7 @@ export const userFields: FieldDescriptor[] = [
   {
     name: "full_name",
     label: "ФИО",
+    labelKey: "userField.fullName",
     input_type: "text",
     required: true,
     max: 255,
@@ -34,6 +35,7 @@ export const userFields: FieldDescriptor[] = [
   {
     name: "username",
     label: "Логин",
+    labelKey: "userField.username",
     input_type: "text",
     required: true,
     max: 150,
@@ -45,10 +47,22 @@ export const userFields: FieldDescriptor[] = [
   {
     name: "email",
     label: "Email",
+    labelKey: "userField.email",
     input_type: "email",
     required: false,
     max: 255,
     validations: "формат email; домен @npuu.uz (конфигурируемый); поле опционально",
+    table_view: true,
+    api: { get_index: true, get_single: true, create: true, update: true },
+  },
+  {
+    name: "phone",
+    label: "Телефон",
+    input_type: "text",
+    required: false,
+    max: 32,
+    validations:
+      "спека15 §2: для привязки Telegram-бота; формат нормализует сервер (+998901234567); поле опционально, уникально среди непустых",
     table_view: true,
     api: { get_index: true, get_single: true, create: true, update: true },
   },
@@ -65,6 +79,7 @@ export const userFields: FieldDescriptor[] = [
   {
     name: "role",
     label: "Роль",
+    labelKey: "userField.role",
     input_type: "select",
     required: true,
     validations: "required; при role=admin поле category скрывается и обнуляется",
@@ -74,6 +89,7 @@ export const userFields: FieldDescriptor[] = [
   {
     name: "category",
     label: "Категория (касса)",
+    labelKey: "userField.category",
     input_type: "select",
     required: false,
     validations: "обязательно, если role != admin; запрещено, если role = admin",
@@ -83,6 +99,7 @@ export const userFields: FieldDescriptor[] = [
   {
     name: "is_active",
     label: "Активен",
+    labelKey: "userField.isActive",
     input_type: "checkbox",
     required: false,
     table_view: true,
@@ -91,8 +108,27 @@ export const userFields: FieldDescriptor[] = [
     api: { get_index: true, get_single: true, create: false, update: true },
   },
   {
+    name: "can_submit_expenses",
+    label: "Может оформлять расход денег",
+    input_type: "checkbox",
+    required: false,
+    table_view: false,
+    validations: "вне спека15 (modules/cash/service.py): точечный запрет по человеку, не по категории; по умолчанию разрешено",
+    api: { get_index: true, get_single: true, create: true, update: true },
+  },
+  {
+    name: "language",
+    label: "Язык интерфейса",
+    input_type: "select",
+    required: false,
+    table_view: true,
+    validations: "вне спека15: сайт/бот/ошибки API на этом языке (ru|uz); сотрудник может сменить сам (PATCH /auth/me)",
+    api: { get_index: true, get_single: true, create: true, update: true },
+  },
+  {
     name: "created_at",
     label: "Создан",
+    labelKey: "userField.createdAt",
     input_type: "date",
     required: false,
     disabled: true,

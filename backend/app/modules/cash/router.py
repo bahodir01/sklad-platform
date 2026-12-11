@@ -163,8 +163,8 @@ async def create_expense(
     user: User = Depends(require_employee),
     session: AsyncSession = Depends(get_session),
 ) -> MoneyExpenseRead:
-    """SV-6: cash_desk_id и employee_id НЕ принимаются с клиента — сервер берёт
-    кассу из user.category, сотрудника из JWT. Чек проверяется по magic bytes."""
+    """cash_desk_id и employee_id НЕ принимаются с клиента — касса единая (её
+    берёт сервер), сотрудник из JWT. Чек проверяется по magic bytes."""
     payload = MoneyExpenseSubmission(
         expense_category_id=expense_category_id,
         amount=amount,

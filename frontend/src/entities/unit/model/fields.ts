@@ -18,6 +18,7 @@ export const unitFields: FieldDescriptor[] = [
   {
     name: "code",
     label: "Код ЕИ",
+    labelKey: "unitField.code",
     input_type: "text",
     required: true,
     max: 16,
@@ -28,6 +29,7 @@ export const unitFields: FieldDescriptor[] = [
   {
     name: "name",
     label: "Наименование ЕИ",
+    labelKey: "unitField.name",
     input_type: "text",
     required: true,
     max: 100,
@@ -37,6 +39,7 @@ export const unitFields: FieldDescriptor[] = [
   {
     name: "is_active",
     label: "Активна",
+    labelKey: "unitField.isActive",
     input_type: "checkbox",
     required: false,
     table_view: true,

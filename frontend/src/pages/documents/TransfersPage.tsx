@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -12,7 +13,8 @@ import { ProductSelect } from "@/entities/product/ui/ProductSelect";
 import { useCreateTransfer, type TransferCreate } from "@/entities/transfer/api/mutations";
 import { applyApiError } from "@/shared/lib/apply-api-error";
 import { todayIso } from "@/shared/lib/format";
-import { transferSchema, type TransferFormValues } from "@/features/documents/transfer-form/transfer.schema";
+import { useT } from "@/shared/i18n/I18nContext";
+import { createTransferSchema, type TransferFormValues } from "@/features/documents/transfer-form/transfer.schema";
 
 /**
  * Перемещение между складами (М2, admin, §6.3). Списка перемещений в API нет —
@@ -20,7 +22,9 @@ import { transferSchema, type TransferFormValues } from "@/features/documents/tr
  * товар переносится (две записи ledger, SV-3), остатки/движения обновляются.
  */
 export function TransfersPage() {
+  const { t } = useT();
   const create = useCreateTransfer();
+  const transferSchema = useMemo(() => createTransferSchema(t), [t]);
 
   const form = useForm<TransferFormValues>({
     resolver: zodResolver(transferSchema),
@@ -52,8 +56,8 @@ export function TransfersPage() {
       items: values.items.map((it) => ({ product_id: it.product_id, qty: it.qty })),
     };
     create.mutate(payload, {
-      onSuccess: (t) => {
-        toast.success(`Перемещение ${t.number} проведено`);
+      onSuccess: (r) => {
+        toast.success(t("transferForm.created", { number: r.number }));
         reset({
           date: todayIso(),
           from_warehouse_id: undefined,
@@ -68,15 +72,15 @@ export function TransfersPage() {
   return (
     <section className="max-w-3xl">
       <PageHeader
-        breadcrumb="Документы › Перемещения"
-        title="Перемещение между складами"
-        subtitle="Перенос товара со склада-источника на склад-получатель"
+        breadcrumb={t("transfers.breadcrumb")}
+        title={t("transfers.title")}
+        subtitle={t("transfers.subtitle")}
       />
 
       <Card className="p-5">
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <FormField id="date" label="Дата" required error={errors.date?.message}>
+            <FormField id="date" label={t("transferForm.date")} required error={errors.date?.message}>
               {(aria) => <Input {...aria} type="date" {...register("date")} />}
             </FormField>
 
@@ -86,7 +90,7 @@ export function TransfersPage() {
               render={({ field }) => (
                 <FormField
                   id="from_warehouse_id"
-                  label="Склад-источник"
+                  label={t("transferForm.fromWarehouse")}
                   required
                   error={errors.from_warehouse_id?.message}
                 >
@@ -109,7 +113,7 @@ export function TransfersPage() {
               render={({ field }) => (
                 <FormField
                   id="to_warehouse_id"
-                  label="Склад-получатель"
+                  label={t("transferForm.toWarehouse")}
                   required
                   error={errors.to_warehouse_id?.message}
                 >
@@ -129,7 +133,7 @@ export function TransfersPage() {
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Позиции</span>
+              <span className="text-sm font-medium">{t("transferForm.itemsLabel")}</span>
               <Button
                 type="button"
                 variant="outline"
@@ -137,7 +141,7 @@ export function TransfersPage() {
                 onClick={() => append({ product_id: undefined, qty: undefined } as never)}
               >
                 <Plus className="h-4 w-4" />
-                Добавить
+                {t("transferForm.addRow")}
               </Button>
             </div>
 
@@ -158,7 +162,7 @@ export function TransfersPage() {
                       render={({ field }) => (
                         <FormField
                           id={`items.${i}.product_id`}
-                          label="Товар"
+                          label={t("transferForm.product")}
                           required
                           error={errors.items?.[i]?.product_id?.message}
                         >
@@ -177,7 +181,7 @@ export function TransfersPage() {
                   <div className="w-32">
                     <FormField
                       id={`items.${i}.qty`}
-                      label="Кол-во"
+                      label={t("transferForm.qty")}
                       required
                       error={errors.items?.[i]?.qty?.message}
                     >
@@ -193,7 +197,7 @@ export function TransfersPage() {
                     className="mt-6"
                     onClick={() => remove(i)}
                     disabled={fields.length <= 1}
-                    aria-label="Удалить позицию"
+                    aria-label={t("transferForm.removeItem")}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -204,7 +208,7 @@ export function TransfersPage() {
 
           <div className="flex justify-end">
             <Button type="submit" disabled={create.isPending}>
-              {create.isPending ? "Проведение…" : "Провести перемещение"}
+              {create.isPending ? t("transferForm.submitting") : t("transferForm.submit")}
             </Button>
           </div>
         </form>

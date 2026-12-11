@@ -13,7 +13,7 @@
 
 import datetime as dt
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class IntegrationRead(BaseModel):
@@ -39,6 +39,41 @@ class IntegrationRead(BaseModel):
         default=None,
         description="Маска секрета (напр. 123456:AAE••••1234); None — секрет ещё не задан",
     )
+    support_group_chat_id: int | None = Field(
+        default=None,
+        description=(
+            "Только для kind='telegram' (IT-поддержка бота, вне спека15): "
+            "chat_id служебной группы для форвардинга обращений. Не секрет, "
+            "отдаётся как есть (не маской)."
+        ),
+    )
+    kampus_service_link: str | None = Field(
+        default=None,
+        description=(
+            "Только для kind='telegram': ссылка https://t.me/<bot> на отдельный "
+            "бот «Kampus service» — кнопка в меню бота. None — кнопки нет."
+        ),
+    )
+
+
+class TelegramKampusServiceUpdate(BaseModel):
+    """`PUT /admin/integrations/telegram/kampus-service` — бот «Kampus service»:
+    @username, username или ссылка https://t.me/<bot>. Сервер приводит к
+    ссылке. `None`/пусто — убрать кнопку из меню бота."""
+
+    __contract_table__ = None
+
+    link: str | None = Field(default=None, max_length=255)
+
+
+class TelegramSupportGroupUpdate(BaseModel):
+    """`PUT /admin/integrations/telegram/support-group` — chat_id служебной
+    группы. `None` — очистить (кнопка «IT-проблема» в боте перестанет
+    работать, ответит «функция не настроена»)."""
+
+    __contract_table__ = None
+
+    chat_id: int | None = None
 
 
 class IntegrationUpdate(BaseModel):
@@ -53,3 +88,35 @@ class IntegrationUpdate(BaseModel):
     __contract_table__ = None
 
     secret: str = Field(min_length=1, max_length=4096)
+
+
+# ── Реквизиты бланков (print_settings, миграция 0012) ──────────────
+
+
+class PrintSettingsRead(BaseModel):
+    """`GET /admin/print-settings` — шапка «кому / от кого» и подпись бланков."""
+
+    __contract_table__ = None
+    model_config = ConfigDict(from_attributes=True)
+
+    addressee_line1: str
+    addressee_line2: str
+    sender_line1: str
+    sender_line2: str
+    signer_position: str
+    signer_name: str
+    updated_at: dt.datetime
+
+
+class PrintSettingsUpdate(BaseModel):
+    """`PUT /admin/print-settings` — все поля обязательны: строка печатается
+    на официальном бланке, пустая шапка/подпись недопустима."""
+
+    __contract_table__ = None
+
+    addressee_line1: str = Field(min_length=1, max_length=255)
+    addressee_line2: str = Field(min_length=1, max_length=255)
+    sender_line1: str = Field(min_length=1, max_length=255)
+    sender_line2: str = Field(min_length=1, max_length=255)
+    signer_position: str = Field(min_length=1, max_length=255)
+    signer_name: str = Field(min_length=1, max_length=255)

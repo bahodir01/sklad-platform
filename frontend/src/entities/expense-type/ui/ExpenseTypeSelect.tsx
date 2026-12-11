@@ -1,6 +1,7 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import type { FieldAria } from "@/shared/ui/form-field";
 import { useActiveExpenseTypes } from "../api/queries";
+import { useT } from "@/shared/i18n/I18nContext";
 
 interface ExpenseTypeSelectProps {
   value: number | undefined;
@@ -26,6 +27,7 @@ export function ExpenseTypeSelect({
   disabled,
   requiresEmployeeFalseOnly,
 }: ExpenseTypeSelectProps) {
+  const { t } = useT();
   const { data, isLoading } = useActiveExpenseTypes();
   const items = (data?.items ?? []).filter(
     (t) => !requiresEmployeeFalseOnly || t.requires_employee === false,
@@ -43,12 +45,12 @@ export function ExpenseTypeSelect({
         aria-describedby={aria?.["aria-describedby"]}
         aria-required={aria?.["aria-required"]}
       >
-        <SelectValue placeholder={isLoading ? "Загрузка…" : "Выберите тип расхода"} />
+        <SelectValue placeholder={isLoading ? t("common.loading") : t("select.expenseTypePlaceholder")} />
       </SelectTrigger>
       <SelectContent>
         {items.length === 0 && !isLoading ? (
           <div className="px-2 py-1.5 text-sm text-muted-foreground">
-            Нет подходящих типов (Порча/Брак)
+            {t("select.expenseTypeNone")}
           </div>
         ) : null}
         {items.map((t) => (

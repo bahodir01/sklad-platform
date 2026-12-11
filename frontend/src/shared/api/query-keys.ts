@@ -36,6 +36,16 @@ export const integrationKeys = {
   all: ["admin", "integrations"] as const,
 };
 
+// ── Реквизиты бланков (print_settings): шапка и подпись печатных форм ──
+export const printSettingsKeys = {
+  all: ["admin", "print-settings"] as const,
+};
+
+// ── IT-поддержка бота (вне спека15): журнал обращений ────────────────
+export const supportMessageKeys = {
+  list: (params: Record<string, unknown>) => ["support-messages", "list", params] as const,
+};
+
 // ── М2 Документы (§10, этап 2) ──────────────────────────────────────
 export const documentKeys = {
   notifications: {

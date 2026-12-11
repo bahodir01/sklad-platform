@@ -12,11 +12,15 @@ import { ActiveBadge } from "@/shared/ui/catalog-status-badge";
 import { UnitCreateDialog } from "@/features/catalog/unit-form/UnitCreateDialog";
 import { UnitEditDialog } from "@/features/catalog/unit-form/UnitEditDialog";
 import { ArchiveAction } from "@/features/catalog/archive-action/ArchiveAction";
-
-const L = (name: string) => fieldByName(unitFields, name).label;
+import { useT } from "@/shared/i18n/I18nContext";
 
 /** Единицы измерения → /catalog/units (§8.1). Фильтр — is_active (реализован в API). */
 export function UnitsPage() {
+  const { t } = useT();
+  const L = (name: string) => {
+    const f = fieldByName(unitFields, name);
+    return f.labelKey ? t(f.labelKey) : f.label;
+  };
   const canWrite = useCan("catalog:write");
   const { page, size, get, setFilter, setPage } = usePageParams();
   const isActive = get("is_active");
@@ -32,16 +36,16 @@ export function UnitsPage() {
 
   return (
     <CatalogScreen
-      title="Единицы измерения"
+      title={t("units.title")}
       actions={canWrite ? <UnitCreateDialog /> : null}
       filters={
         <BoolFilter
           id="filter-is_active"
-          label="Статус"
+          label={t("filter.status")}
           value={isActive}
           onChange={(v) => setFilter("is_active", v)}
-          trueLabel="Активные"
-          falseLabel="В архиве"
+          trueLabel={t("units.filterActive")}
+          falseLabel={t("units.filterArchived")}
         />
       }
       pagination={
@@ -57,7 +61,7 @@ export function UnitsPage() {
       }
     >
       <DataTable
-        caption="Справочник единиц измерения"
+        caption={t("units.caption")}
         columns={columns}
         rows={data?.items ?? []}
         rowKey={(r) => r.id}

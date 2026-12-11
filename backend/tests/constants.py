@@ -32,8 +32,7 @@ EXPENSE_TYPE_SPOILAGE = 2  # «Порча»,  requires_employee=false
 ADMIN_ID = 3
 TEACHER_ID = 4
 
-CASH_DESK_TEACHER = 1
-CASH_DESK_WORKER = 2
+CASH_DESK = 1  # единая касса (миграция 0011)
 
 # Прочие тестовые сущности (worker-пользователь, категории расходов денег)
 # создаются фикстурами с префиксом TEST_PREFIX/TEST_CATALOG_PREFIX из conftest —

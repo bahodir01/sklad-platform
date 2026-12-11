@@ -11,6 +11,7 @@ import { DataTable, type Column } from "@/shared/ui/data-table";
 import { TablePagination } from "@/shared/ui/table-pagination";
 import { Button } from "@/shared/ui/button";
 import { ApiError } from "@/shared/api/errors";
+import { useT } from "@/shared/i18n/I18nContext";
 import { usePageParams } from "@/shared/lib/use-page-params";
 import { formatDate } from "@/shared/lib/format";
 
@@ -20,6 +21,7 @@ import { formatDate } from "@/shared/lib/format";
  * администратору на выдачу со склада.
  */
 export function MyRequestsPage() {
+  const { t } = useT();
   const { page, size, setPage } = usePageParams();
   const query = useMyRequests({ page, size });
   const wh = useWarehouseLookup();
@@ -28,40 +30,40 @@ export function MyRequestsPage() {
 
   function handleConfirm(id: number, number: string) {
     confirm.mutate(id, {
-      onSuccess: () => toast.success(`Заявка ${number} подтверждена и передана на выдачу`),
-      onError: (e) => toast.error(e instanceof ApiError ? e.message : "Не удалось подтвердить"),
+      onSuccess: () => toast.success(t("myRequests.confirmed", { number })),
+      onError: (e) => toast.error(e instanceof ApiError ? e.message : t("myRequests.confirmFailed")),
     });
   }
 
   const columns: Column<RequestListItem>[] = [
     {
       key: "number",
-      header: "№ заявки",
+      header: t("myRequests.col.number"),
       render: (r) => <span className="font-mono text-[12.5px]">{r.number}</span>,
     },
-    { key: "warehouse", header: "Склад", render: (r) => wh.name(r.warehouse_id) },
-    { key: "created_at", header: "Создана", render: (r) => formatDate(r.created_at) },
-    { key: "status", header: "Статус", render: (r) => <RequestStatusBadge status={r.status} /> },
+    { key: "warehouse", header: t("myRequests.col.warehouse"), render: (r) => wh.name(r.warehouse_id) },
+    { key: "created_at", header: t("myRequests.col.created"), render: (r) => formatDate(r.created_at) },
+    { key: "status", header: t("myRequests.col.status"), render: (r) => <RequestStatusBadge status={r.status} /> },
   ];
 
   return (
     <section>
       <PageHeader
-        breadcrumb="Заявки › Мои заявки"
-        title="Мои заявки"
-        subtitle="Заявки на получение товара со склада"
+        breadcrumb={`${t("nav.myRequests")}`}
+        title={t("myRequests.title")}
+        subtitle={t("myRequests.subtitle")}
         actions={<RequestCreateDialog />}
       />
       <div className="rounded-lg border">
         <DataTable
-          caption="Мои заявки на получение"
+          caption={t("myRequests.title")}
           columns={columns}
           rows={data?.items ?? []}
           rowKey={(r) => r.id}
           isLoading={query.isLoading}
           isError={query.isError}
           onRetry={() => query.refetch()}
-          emptyText="У вас пока нет заявок"
+          emptyText={t("myRequests.empty")}
           emptyAction={<RequestCreateDialog />}
           rowActions={(r) =>
             r.status === "draft" ? (
@@ -71,7 +73,7 @@ export function MyRequestsPage() {
                 disabled={confirm.isPending}
               >
                 <CheckCircle2 className="h-4 w-4" />
-                Подтвердить
+                {t("myRequests.confirm")}
               </Button>
             ) : (
               <span className="text-xs text-muted-foreground">—</span>

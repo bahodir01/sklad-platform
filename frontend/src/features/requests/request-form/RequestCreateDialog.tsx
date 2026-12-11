@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -19,7 +19,8 @@ import { WarehouseSelect } from "@/entities/warehouse/ui/WarehouseSelect";
 import { ProductSelect } from "@/entities/product/ui/ProductSelect";
 import { useCreateRequest } from "@/entities/request/api/mutations";
 import { applyApiError } from "@/shared/lib/apply-api-error";
-import { requestSchema, type RequestFormValues } from "./request.schema";
+import { useT } from "@/shared/i18n/I18nContext";
+import { createRequestSchema, type RequestFormValues } from "./request.schema";
 
 /**
  * Создание заявки (teacher/worker, §5.1). Склад — только списания (AP-12),
@@ -27,8 +28,10 @@ import { requestSchema, type RequestFormValues } from "./request.schema";
  * действием в «Мои заявки».
  */
 export function RequestCreateDialog() {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const create = useCreateRequest();
+  const requestSchema = useMemo(() => createRequestSchema(t), [t]);
 
   const form = useForm<RequestFormValues>({
     resolver: zodResolver(requestSchema),
@@ -48,7 +51,7 @@ export function RequestCreateDialog() {
   function onSubmit(values: RequestFormValues) {
     create.mutate(values, {
       onSuccess: (req) => {
-        toast.success(`Заявка ${req.number} создана (черновик). Подтвердите её в списке.`);
+        toast.success(t("requestForm.created", { number: req.number }));
         reset();
         setOpen(false);
       },
@@ -67,12 +70,12 @@ export function RequestCreateDialog() {
       <DialogTrigger asChild>
         <Button>
           <Plus className="h-4 w-4" />
-          Новая заявка
+          {t("myRequests.new")}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Новая заявка на получение</DialogTitle>
+          <DialogTitle>{t("requestForm.title")}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -80,27 +83,27 @@ export function RequestCreateDialog() {
             control={control}
             name="warehouse_id"
             render={({ field }) => (
-              <FormField id="warehouse_id" label="Склад списания" required error={errors.warehouse_id?.message}>
+              <FormField id="warehouse_id" label={t("requestForm.warehouse")} required error={errors.warehouse_id?.message}>
                 {(aria) => (
                   <WarehouseSelect
                     source="issuance"
                     value={field.value}
                     onChange={field.onChange}
                     aria={aria}
-                    placeholder="Выберите склад списания"
+                    placeholder={t("requestForm.warehousePlaceholder")}
                   />
                 )}
               </FormField>
             )}
           />
 
-          <FormField id="reason" label="Причина получения" required error={errors.reason?.message}>
+          <FormField id="reason" label={t("requestForm.reason")} required error={errors.reason?.message}>
             {(aria) => <Textarea {...aria} {...register("reason")} rows={2} />}
           </FormField>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Позиции</span>
+              <span className="text-sm font-medium">{t("requestForm.itemsLabel")}</span>
               <Button
                 type="button"
                 variant="outline"
@@ -108,7 +111,7 @@ export function RequestCreateDialog() {
                 onClick={() => append({ product_id: undefined, qty: undefined } as never)}
               >
                 <Plus className="h-4 w-4" />
-                Добавить
+                {t("requestForm.addRow")}
               </Button>
             </div>
 
@@ -130,7 +133,7 @@ export function RequestCreateDialog() {
                         render={({ field }) => (
                           <FormField
                             id={`items.${i}.product_id`}
-                            label="Товар"
+                            label={t("requestForm.product")}
                             required
                             error={errors.items?.[i]?.product_id?.message}
                           >
@@ -149,7 +152,7 @@ export function RequestCreateDialog() {
                     <div className="w-32">
                       <FormField
                         id={`items.${i}.qty`}
-                        label="Кол-во"
+                        label={t("requestForm.qty")}
                         required
                         error={errors.items?.[i]?.qty?.message}
                       >
@@ -171,7 +174,7 @@ export function RequestCreateDialog() {
                       className="mt-6"
                       onClick={() => remove(i)}
                       disabled={fields.length <= 1}
-                      aria-label="Удалить позицию"
+                      aria-label={t("requestForm.removeItem")}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -183,7 +186,7 @@ export function RequestCreateDialog() {
 
           <DialogFooter>
             <Button type="submit" disabled={create.isPending}>
-              {create.isPending ? "Сохранение…" : "Создать заявку"}
+              {create.isPending ? t("requestForm.submitting") : t("requestForm.submit")}
             </Button>
           </DialogFooter>
         </form>

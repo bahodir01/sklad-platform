@@ -14,6 +14,7 @@ import { Label } from "@/shared/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import { usePageParams } from "@/shared/lib/use-page-params";
 import { formatDate } from "@/shared/lib/format";
+import { useT } from "@/shared/i18n/I18nContext";
 
 const ALL = "__all__";
 
@@ -22,6 +23,7 @@ const ALL = "__all__";
  * просмотр детали со строками (остаток к приобретению) и печатью PDF.
  */
 export function NotificationsPage() {
+  const { t } = useT();
   const { page, size, setPage, get, setFilter } = usePageParams();
   const status = get("status");
   const query = useNotifications({ page, size, status });
@@ -32,26 +34,26 @@ export function NotificationsPage() {
   const columns: Column<NotificationListItem>[] = [
     {
       key: "number",
-      header: "№ уведомления",
+      header: t("notifications.col.number"),
       render: (n) => <span className="font-mono text-[12.5px]">{n.number}</span>,
     },
-    { key: "date", header: "Дата", render: (n) => formatDate(n.date) },
-    { key: "warehouse", header: "Склад назначения", render: (n) => wh.name(n.warehouse_id) },
-    { key: "status", header: "Статус", render: (n) => <NotificationStatusBadge status={n.status} /> },
+    { key: "date", header: t("notifications.col.date"), render: (n) => formatDate(n.date) },
+    { key: "warehouse", header: t("notifications.col.warehouse"), render: (n) => wh.name(n.warehouse_id) },
+    { key: "status", header: t("notifications.col.status"), render: (n) => <NotificationStatusBadge status={n.status} /> },
   ];
 
   return (
     <section>
       <PageHeader
-        breadcrumb="Документы › Уведомления"
-        title="Уведомления"
-        subtitle="Заявки на закупку (BILDIRISHNOMA) — основание для приобретений"
+        breadcrumb={t("notifications.breadcrumb")}
+        title={t("notifications.title")}
+        subtitle={t("notifications.subtitle")}
         actions={<NotificationCreateDialog />}
       />
 
       <div className="mb-4 flex items-center gap-2">
         <Label htmlFor="filter-status" className="text-muted-foreground">
-          Статус
+          {t("filter.status")}
         </Label>
         <Select
           value={status ?? ALL}
@@ -61,29 +63,29 @@ export function NotificationsPage() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL}>Все</SelectItem>
-            <SelectItem value="draft">Черновик</SelectItem>
-            <SelectItem value="in_progress">В работе</SelectItem>
-            <SelectItem value="closed">Закрыто</SelectItem>
+            <SelectItem value={ALL}>{t("filter.all")}</SelectItem>
+            <SelectItem value="draft">{t("notificationStatus.draft")}</SelectItem>
+            <SelectItem value="in_progress">{t("notificationStatus.in_progress")}</SelectItem>
+            <SelectItem value="closed">{t("notificationStatus.closed")}</SelectItem>
           </SelectContent>
         </Select>
       </div>
 
       <div className="rounded-lg border">
         <DataTable
-          caption="Список уведомлений о потребности"
+          caption={t("notifications.caption")}
           columns={columns}
           rows={data?.items ?? []}
           rowKey={(n) => n.id}
           isLoading={query.isLoading}
           isError={query.isError}
           onRetry={() => query.refetch()}
-          emptyText="Уведомлений пока нет"
+          emptyText={t("notifications.empty")}
           emptyAction={<NotificationCreateDialog />}
           rowActions={(n) => (
             <Button size="sm" variant="outline" onClick={() => setDetailId(n.id)}>
               <Eye className="h-4 w-4" />
-              Открыть
+              {t("notifications.open")}
             </Button>
           )}
         />

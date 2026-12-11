@@ -22,6 +22,7 @@ export const expenseTypeFields: FieldDescriptor[] = [
   {
     name: "name",
     label: "Тип расхода товара",
+    labelKey: "expenseTypeField.name",
     input_type: "text",
     required: true,
     max: 100,
@@ -31,6 +32,7 @@ export const expenseTypeFields: FieldDescriptor[] = [
   {
     name: "requires_employee",
     label: "Требует сотрудника",
+    labelKey: "expenseTypeField.requiresEmployee",
     input_type: "checkbox",
     required: true,
     table_view: true,
@@ -39,6 +41,7 @@ export const expenseTypeFields: FieldDescriptor[] = [
   {
     name: "status",
     label: "Статус",
+    labelKey: "expenseTypeField.status",
     input_type: "select",
     required: false,
     table_view: true,

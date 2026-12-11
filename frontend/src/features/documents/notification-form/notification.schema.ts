@@ -1,24 +1,44 @@
 import { z } from "zod";
+import type { TranslationKey } from "@/shared/i18n/translations";
 
 /**
  * Схема уведомления (NotificationCreate контракта, admin, §6.1). Состав —
  * ровно create-поля: date, warehouse_id, division_name, body_text, comment?,
  * items[{product_id, qty_requested}]. number/author_id/status — сервер.
+ *
+ * Фабрика (вне спека15, как в request.schema.ts/expense.schema.ts): кастомные
+ * сообщения переводимые → схему нужно строить заново при смене языка (useMemo
+ * в диалогах создания/правки), а не один раз при импорте модуля.
  */
-export const notificationItemSchema = z.object({
-  product_id: z.number({ invalid_type_error: "Выберите товар" }).int().positive("Выберите товар"),
-  qty_requested: z.coerce
-    .number({ invalid_type_error: "Введите количество" })
-    .positive("Количество должно быть больше 0"),
-});
+export function createNotificationSchema(t: (key: TranslationKey) => string) {
+  const notificationItemSchema = z.object({
+    product_id: z
+      .number({ invalid_type_error: t("notificationForm.err.selectProduct") })
+      .int()
+      .positive(t("notificationForm.err.selectProduct")),
+    qty_requested: z.coerce
+      .number({ invalid_type_error: t("notificationForm.err.enterQty") })
+      .positive(t("notificationForm.err.qtyPositive")),
+  });
 
-export const notificationSchema = z.object({
-  date: z.string().min(1, "Укажите дату"),
-  warehouse_id: z.number({ invalid_type_error: "Выберите склад" }).int().positive("Выберите склад"),
-  division_name: z.string().trim().min(1, "Укажите подразделение").max(255),
-  body_text: z.string().trim().min(1, "Заполните текст обращения"),
-  comment: z.string().optional(),
-  items: z.array(notificationItemSchema).min(1, "Добавьте хотя бы одну позицию"),
-});
+  const headerLine = z.string().trim().min(1, t("notificationForm.err.enterHeader")).max(255);
 
-export type NotificationFormValues = z.infer<typeof notificationSchema>;
+  return z.object({
+    date: z.string().min(1, t("notificationForm.err.enterDate")),
+    warehouse_id: z
+      .number({ invalid_type_error: t("notificationForm.err.selectWarehouse") })
+      .int()
+      .positive(t("notificationForm.err.selectWarehouse")),
+    division_name: z.string().trim().min(1, t("notificationForm.err.enterDivision")).max(255),
+    body_text: z.string().trim().min(1, t("notificationForm.err.enterBodyText")),
+    comment: z.string().optional(),
+    // Шапка бланка «кому / от кого» — своя у каждого уведомления.
+    addressee_line1: headerLine,
+    addressee_line2: headerLine,
+    sender_line1: headerLine,
+    sender_line2: headerLine,
+    items: z.array(notificationItemSchema).min(1, t("notificationForm.err.addItem")),
+  });
+}
+
+export type NotificationFormValues = z.infer<ReturnType<typeof createNotificationSchema>>;

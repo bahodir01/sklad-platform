@@ -74,6 +74,14 @@ class Notification(Base):
     # подразделение («кто просит») и склад назначения («куда придёт товар») —
     # разные сущности (решение заказчика).
     division_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Шапка бланка «кому / от кого» — своя у каждого уведомления (миграция
+    # 0013). При создании берётся из «Реквизитов бланков» (print_settings),
+    # дальше правится в форме уведомления и печатается как есть. Строки целиком,
+    # с узбекскими окончаниями (-ga / -qa / -dan).
+    addressee_line1: Mapped[str] = mapped_column(String(255), nullable=False)
+    addressee_line2: Mapped[str] = mapped_column(String(255), nullable=False)
+    sender_line1: Mapped[str] = mapped_column(String(255), nullable=False)
+    sender_line2: Mapped[str] = mapped_column(String(255), nullable=False)
     # Снимок напечатанного бланка в MinIO. Ставит сервер; печать не меняет
     # status, перепечатка безопасна — на бланке только запрошенное количество.
     pdf_url: Mapped[str | None] = mapped_column(String(500), nullable=True)

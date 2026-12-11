@@ -9,12 +9,14 @@ import { useSessionStore } from "@/entities/session/model/session-store";
 import { authKeys } from "@/shared/api/query-keys";
 import { ApiError } from "@/shared/api/errors";
 import { HOME_ROUTE } from "@/shared/config/routes";
+import { useT } from "@/shared/i18n/I18nContext";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { FormField } from "@/shared/ui/form-field";
 import { loginSchema, type LoginFormValues } from "./login.schema";
 
 export function LoginForm() {
+  const { t } = useT();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const setStatus = useSessionStore((s) => s.setStatus);
@@ -46,14 +48,14 @@ export function LoginForm() {
       } else if (error instanceof ApiError) {
         setFormError(error.message);
       } else {
-        setFormError("Не удалось выполнить вход. Попробуйте позже");
+        setFormError(t("login.generic_error"));
       }
     }
   };
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-      <FormField id="username" label="Логин" required error={errors.username?.message}>
+      <FormField id="username" label={t("login.username")} required error={errors.username?.message}>
         {(aria) => (
           <Input
             {...aria}
@@ -64,7 +66,7 @@ export function LoginForm() {
         )}
       </FormField>
 
-      <FormField id="password" label="Пароль" required error={errors.password?.message}>
+      <FormField id="password" label={t("login.password")} required error={errors.password?.message}>
         {(aria) => (
           <Input
             {...aria}
@@ -82,7 +84,7 @@ export function LoginForm() {
       ) : null}
 
       <Button type="submit" className="w-full" disabled={isSubmitting}>
-        {isSubmitting ? "Вход…" : "Войти"}
+        {isSubmitting ? t("login.submitting") : t("login.submit")}
       </Button>
     </form>
   );

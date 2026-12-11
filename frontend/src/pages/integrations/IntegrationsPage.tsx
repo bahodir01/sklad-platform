@@ -4,17 +4,19 @@ import { IntegrationCard } from "@/features/integrations/integration-card/Integr
 import { PageHeader } from "@/shared/ui/page-header";
 import { Card, CardContent } from "@/shared/ui/card";
 import { Button } from "@/shared/ui/button";
+import { useT } from "@/shared/i18n/I18nContext";
+import type { TranslationKey } from "@/shared/i18n/translations";
 
-const CARDS: { kind: IntegrationKind; title: string; hint: string }[] = [
+const CARDS: { kind: IntegrationKind; titleKey: TranslationKey; hintKey: TranslationKey }[] = [
   {
     kind: "telegram",
-    title: "Telegram-бот",
-    hint: "Токен от @BotFather в Telegram: создайте бота командой /newbot и вставьте выданный токен.",
+    titleKey: "integrations.telegramTitle",
+    hintKey: "integrations.telegramHint",
   },
   {
     kind: "ai_search",
-    title: "ИИ-поиск товаров",
-    hint: "API-ключ Google Gemini (aistudio.google.com/apikey) — используется для поиска товаров по смыслу, если сотрудник написал название на другом языке.",
+    titleKey: "integrations.aiSearchTitle",
+    hintKey: "integrations.aiSearchHint",
   },
 ];
 
@@ -25,23 +27,24 @@ const CARDS: { kind: IntegrationKind; title: string; hint: string }[] = [
  * не приходит с сервера в открытом виде — только маска (`masked_secret`).
  */
 export function IntegrationsPage() {
+  const { t } = useT();
   const query = useIntegrations();
   const byKind = (kind: IntegrationKind) => query.data?.find((i) => i.kind === kind);
 
   return (
     <section>
       <PageHeader
-        breadcrumb="Администрирование › Интеграции"
-        title="Интеграции"
-        subtitle="Ключи Telegram-бота и ИИ-поиска товаров — единое место настройки"
+        breadcrumb={t("integrations.breadcrumb")}
+        title={t("integrations.title")}
+        subtitle={t("integrations.subtitle")}
       />
 
       {query.isError ? (
         <Card className="p-5">
           <CardContent className="p-0">
-            <p className="mb-3 text-sm text-muted-foreground">Не удалось загрузить интеграции.</p>
+            <p className="mb-3 text-sm text-muted-foreground">{t("integrations.loadError")}</p>
             <Button variant="outline" size="sm" onClick={() => query.refetch()}>
-              Повторить
+              {t("common.retry")}
             </Button>
           </CardContent>
         </Card>
@@ -51,8 +54,8 @@ export function IntegrationsPage() {
             <IntegrationCard
               key={c.kind}
               kind={c.kind}
-              title={c.title}
-              hint={c.hint}
+              title={t(c.titleKey)}
+              hint={t(c.hintKey)}
               integration={byKind(c.kind)}
               isLoading={query.isLoading}
             />

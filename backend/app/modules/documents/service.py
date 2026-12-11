@@ -22,6 +22,7 @@ from app.core.exceptions import (
     NotFoundError,
     ValidationError,
 )
+from app.modules.admin.models import PrintSettings
 from app.modules.documents.models import (
     Acquisition,
     AcquisitionItem,
@@ -52,6 +53,8 @@ def _fmt(value: Decimal) -> str:
     # normalize() у целых даёт экспоненту (1E+1); format 'f' её разворачивает.
     return format(normalized, "f")
 
+
+NOTIFICATION_HEADER_FIELDS = ("addressee_line1", "addressee_line2", "sender_line1", "sender_line2")
 
 class DocumentsService:
     def __init__(self, session: AsyncSession) -> None:
@@ -94,7 +97,14 @@ class DocumentsService:
         number = await next_document_number(
             self._session, Notification.number, prefix="NOTIF-"
         )
+        # Шапка: что прислал клиент, остальное — из «Реквизитов бланков».
+        defaults = await self._session.get(PrintSettings, 1)
+        header = {
+            f: (getattr(payload, f) or getattr(defaults, f)).strip()
+            for f in NOTIFICATION_HEADER_FIELDS
+        }
         notif = Notification(
+            **header,
             number=number,
             date=payload.date,
             author_id=author_id,
@@ -165,6 +175,10 @@ class DocumentsService:
             notif.body_text = payload.body_text
         if "division_name" in provided:
             notif.division_name = payload.division_name
+        for f in NOTIFICATION_HEADER_FIELDS:
+            value = getattr(payload, f)
+            if f in provided and value is not None:
+                setattr(notif, f, value.strip())
 
         # date/warehouse_id — только в черновике: в работе приобретения уже
         # могли пойти на старый склад, менять назначение задним числом нельзя.

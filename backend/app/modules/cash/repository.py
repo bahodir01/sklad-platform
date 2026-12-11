@@ -19,7 +19,7 @@ class CashRepository:
         self._session = session
 
     async def list_desks(self) -> list[CashDesk]:
-        """Обе кассы, стабильный порядок по id (teacher=1, worker=2)."""
+        """Кассы (после миграции 0011 — ровно одна, единая), порядок по id."""
         rows = await self._session.scalars(select(CashDesk).order_by(CashDesk.id))
         return list(rows)
 

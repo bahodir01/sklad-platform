@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pencil } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -12,6 +12,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { FormField } from "@/shared/ui/form-field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -22,18 +23,20 @@ import {
   DialogTrigger,
 } from "@/shared/ui/dialog";
 import { applyApiError } from "@/shared/lib/apply-api-error";
+import { useT } from "@/shared/i18n/I18nContext";
 import { RoleCategoryFields } from "./RoleCategoryFields";
-import { toUserUpdate, userUpdateSchema, type UserUpdateFormValues } from "./user.schema";
-
-const L = (name: string) => fieldByName(userFields, name).label;
+import { toUserUpdate, createUserUpdateSchema, type UserUpdateFormValues } from "./user.schema";
 
 function toFormValues(row: User): UserUpdateFormValues {
   return {
     full_name: row.full_name,
     email: row.email ?? "",
+    phone: row.phone ?? "",
     role: row.role,
     category: row.category ?? undefined,
     is_active: row.is_active,
+    can_submit_expenses: row.can_submit_expenses,
+    language: row.language,
   };
 }
 
@@ -50,10 +53,16 @@ function toFormValues(row: User): UserUpdateFormValues {
  * вернёт 422 с сервера, текст — тостом (apply-api-error).
  */
 export function UserEditDialog({ row }: { row: User }) {
+  const { t } = useT();
+  const L = (name: string) => {
+    const f = fieldByName(userFields, name);
+    return f.labelKey ? t(f.labelKey) : f.label;
+  };
   const [open, setOpen] = useState(false);
   const { data: me } = useMe();
   const isSelf = me != null && me.id === row.id;
   const mutation = useUpdateUser();
+  const userUpdateSchema = useMemo(() => createUserUpdateSchema(t), [t]);
 
   const form = useForm<UserUpdateFormValues>({
     resolver: zodResolver(userUpdateSchema),
@@ -67,6 +76,7 @@ export function UserEditDialog({ row }: { row: User }) {
     formState: { errors },
   } = form;
   const category = watch("category");
+  const role = watch("role");
 
   const onSubmit = (values: UserUpdateFormValues) => {
     // Самозащита на клиенте зеркалит сервер: свою активность не трогаем, даже
@@ -76,7 +86,7 @@ export function UserEditDialog({ row }: { row: User }) {
       { id: row.id, body: toUserUpdate(safeValues) },
       {
         onSuccess: () => {
-          toast.success("Изменения сохранены");
+          toast.success(t("common.changesSaved"));
           setOpen(false);
         },
         onError: (error) => applyApiError(error, form.setError),
@@ -93,15 +103,15 @@ export function UserEditDialog({ row }: { row: User }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={`Изменить пользователя ${row.full_name}`}>
+        <Button variant="ghost" size="sm" aria-label={t("userForm.editAria", { name: row.full_name })}>
           <Pencil />
-          Изменить
+          {t("common.edit")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Пользователь: {row.full_name}</DialogTitle>
-          <DialogDescription>Измените данные учётной записи и сохраните.</DialogDescription>
+          <DialogTitle>{t("userForm.editTitle", { name: row.full_name })}</DialogTitle>
+          <DialogDescription>{t("userForm.editDesc")}</DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <FormField id="username-ro" label={L("username")}>
@@ -116,9 +126,20 @@ export function UserEditDialog({ row }: { row: User }) {
             id="email"
             label={L("email")}
             error={errors.email?.message}
-            description="Опционально, формат имя@npuu.uz"
+            description={t("userForm.emailDesc")}
           >
             {(aria) => <Input {...aria} {...register("email")} type="email" maxLength={255} />}
+          </FormField>
+
+          <FormField
+            id="phone"
+            label={L("phone")}
+            error={errors.phone?.message}
+            description={t("userForm.phoneDesc")}
+          >
+            {(aria) => (
+              <Input {...aria} {...register("phone")} type="tel" maxLength={32} placeholder="+998 90 123 45 67" />
+            )}
           </FormField>
 
           <Controller
@@ -139,6 +160,54 @@ export function UserEditDialog({ row }: { row: User }) {
             )}
           />
 
+          {role !== "admin" ? (
+            <Controller
+              control={control}
+              name="can_submit_expenses"
+              render={({ field }) => (
+                <FormField
+                  id="can_submit_expenses"
+                  label={L("can_submit_expenses")}
+                  inline
+                  description={t("userForm.canSubmitExpensesDesc")}
+                >
+                  {(aria) => (
+                    <Checkbox
+                      id={aria.id}
+                      aria-describedby={aria["aria-describedby"]}
+                      checked={field.value}
+                      onCheckedChange={(v) => field.onChange(v === true)}
+                    />
+                  )}
+                </FormField>
+              )}
+            />
+          ) : null}
+
+          <Controller
+            control={control}
+            name="language"
+            render={({ field }) => (
+              <FormField id="language" label={L("language")} error={errors.language?.message}>
+                {(aria) => (
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger
+                      id={aria.id}
+                      aria-invalid={aria["aria-invalid"]}
+                      aria-describedby={aria["aria-describedby"]}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ru">{t("users.langRu")}</SelectItem>
+                      <SelectItem value="uz">{t("users.langUz")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              </FormField>
+            )}
+          />
+
           <Controller
             control={control}
             name="is_active"
@@ -148,7 +217,7 @@ export function UserEditDialog({ row }: { row: User }) {
                 label={L("is_active")}
                 inline
                 description={
-                  isSelf ? "Нельзя деактивировать собственную учётную запись" : undefined
+                  isSelf ? t("userForm.selfDeactivateDesc") : undefined
                 }
               >
                 {(aria) => (
@@ -166,7 +235,7 @@ export function UserEditDialog({ row }: { row: User }) {
 
           <DialogFooter>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? "Сохранение…" : "Сохранить"}
+              {mutation.isPending ? t("common.saving") : t("common.save")}
             </Button>
           </DialogFooter>
         </form>

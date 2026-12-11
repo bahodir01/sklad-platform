@@ -13,11 +13,15 @@ import { BoolCell } from "@/shared/ui/bool-cell";
 import { ExpenseTypeCreateDialog } from "@/features/catalog/expense-type-form/ExpenseTypeCreateDialog";
 import { ExpenseTypeEditDialog } from "@/features/catalog/expense-type-form/ExpenseTypeEditDialog";
 import { ArchiveAction } from "@/features/catalog/archive-action/ArchiveAction";
-
-const L = (name: string) => fieldByName(expenseTypeFields, name).label;
+import { useT } from "@/shared/i18n/I18nContext";
 
 /** Типы расхода ТОВАРА → /catalog/expense-types (§8.4). НЕ путать с видами расхода денег. */
 export function ExpenseTypesPage() {
+  const { t } = useT();
+  const L = (name: string) => {
+    const f = fieldByName(expenseTypeFields, name);
+    return f.labelKey ? t(f.labelKey) : f.label;
+  };
   const canWrite = useCan("catalog:write");
   const { page, size, get, setFilter, setPage } = usePageParams();
   const status = get("status");
@@ -37,7 +41,7 @@ export function ExpenseTypesPage() {
 
   return (
     <CatalogScreen
-      title="Типы расхода товара"
+      title={t("expenseTypes.title")}
       actions={canWrite ? <ExpenseTypeCreateDialog /> : null}
       filters={<StatusFilter value={status} onChange={(v) => setFilter("status", v)} />}
       pagination={
@@ -53,7 +57,7 @@ export function ExpenseTypesPage() {
       }
     >
       <DataTable
-        caption="Справочник типов расхода товара"
+        caption={t("expenseTypes.caption")}
         columns={columns}
         rows={data?.items ?? []}
         rowKey={(r) => r.id}

@@ -29,6 +29,7 @@ import { ApiError } from "@/shared/api/errors";
 import { applyApiError } from "@/shared/lib/apply-api-error";
 import { openBlobInNewTab } from "@/shared/lib/download";
 import { formatDate, formatQty } from "@/shared/lib/format";
+import { useT } from "@/shared/i18n/I18nContext";
 import { NotificationEditDialog } from "./NotificationEditDialog";
 
 interface NotificationDetailDialogProps {
@@ -47,6 +48,7 @@ interface NotificationDetailDialogProps {
  *   • «Удалить» (DELETE) — только когда нет приобретений (SV-11).
  */
 export function NotificationDetailDialog({ id, onClose }: NotificationDetailDialogProps) {
+  const { t } = useT();
   const { data, isLoading, isError } = useNotification(id);
   const products = useProductLookup();
   const warehouses = useWarehouseLookup();
@@ -71,7 +73,7 @@ export function NotificationDetailDialog({ id, onClose }: NotificationDetailDial
       const blob = await api.getBlob(`/notifications/${id}/pdf`);
       openBlobInNewTab(blob);
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : "Не удалось сформировать бланк");
+      toast.error(e instanceof ApiError ? e.message : t("notificationDetail.printFailed"));
     } finally {
       setPrinting(false);
     }
@@ -80,7 +82,7 @@ export function NotificationDetailDialog({ id, onClose }: NotificationDetailDial
   function handleSubmit() {
     if (id == null) return;
     submit.mutate(id, {
-      onSuccess: (n) => toast.success(`Уведомление ${n.number} отправлено в работу`),
+      onSuccess: (n) => toast.success(t("notificationDetail.submitted", { number: n.number })),
       onError: (e) => applyApiError(e),
     });
   }
@@ -89,7 +91,7 @@ export function NotificationDetailDialog({ id, onClose }: NotificationDetailDial
     if (id == null) return;
     del.mutate(id, {
       onSuccess: () => {
-        toast.success("Уведомление удалено");
+        toast.success(t("notificationDetail.deleted"));
         setConfirmDelete(false);
         onClose();
       },
@@ -104,7 +106,7 @@ export function NotificationDetailDialog({ id, onClose }: NotificationDetailDial
     <Dialog open={id != null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{data ? `Уведомление ${data.number}` : "Уведомление"}</DialogTitle>
+          <DialogTitle>{data ? t("notificationDetail.title", { number: data.number }) : t("notificationDetail.titleGeneric")}</DialogTitle>
         </DialogHeader>
 
         {isLoading ? (
@@ -114,25 +116,25 @@ export function NotificationDetailDialog({ id, onClose }: NotificationDetailDial
           </div>
         ) : isError || !data ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            Не удалось загрузить уведомление.
+            {t("notificationDetail.loadError")}
           </p>
         ) : (
           <div className="space-y-4">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-              <dt className="text-muted-foreground">Дата</dt>
+              <dt className="text-muted-foreground">{t("notificationDetail.date")}</dt>
               <dd>{formatDate(data.date)}</dd>
-              <dt className="text-muted-foreground">Склад назначения</dt>
+              <dt className="text-muted-foreground">{t("notificationDetail.warehouse")}</dt>
               <dd>{warehouses.name(data.warehouse_id)}</dd>
-              <dt className="text-muted-foreground">Подразделение</dt>
+              <dt className="text-muted-foreground">{t("notificationDetail.division")}</dt>
               <dd>{data.division_name}</dd>
-              <dt className="text-muted-foreground">Статус</dt>
+              <dt className="text-muted-foreground">{t("notificationDetail.status")}</dt>
               <dd>
                 <NotificationStatusBadge status={data.status} />
               </dd>
             </dl>
 
             <div>
-              <p className="mb-1 text-xs font-medium text-muted-foreground">Текст обращения</p>
+              <p className="mb-1 text-xs font-medium text-muted-foreground">{t("notificationDetail.bodyText")}</p>
               <p className="whitespace-pre-wrap rounded-md border bg-muted/30 p-3 text-sm">
                 {data.body_text}
               </p>
@@ -140,21 +142,21 @@ export function NotificationDetailDialog({ id, onClose }: NotificationDetailDial
 
             {data.comment ? (
               <div>
-                <p className="mb-1 text-xs font-medium text-muted-foreground">Обоснование</p>
+                <p className="mb-1 text-xs font-medium text-muted-foreground">{t("notificationDetail.justification")}</p>
                 <p className="whitespace-pre-wrap text-sm">{data.comment}</p>
               </div>
             ) : null}
 
             <div>
-              <p className="mb-2 text-sm font-medium">Позиции</p>
+              <p className="mb-2 text-sm font-medium">{t("notificationDetail.items")}</p>
               <div className="rounded-lg border">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Товар</TableHead>
-                      <TableHead className="text-right">Заявлено</TableHead>
-                      <TableHead className="text-right">Приобретено</TableHead>
-                      <TableHead className="text-right">Остаток</TableHead>
+                      <TableHead>{t("notificationDetail.col.product")}</TableHead>
+                      <TableHead className="text-right">{t("notificationDetail.col.requested")}</TableHead>
+                      <TableHead className="text-right">{t("notificationDetail.col.purchased")}</TableHead>
+                      <TableHead className="text-right">{t("notificationDetail.col.remaining")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -180,21 +182,21 @@ export function NotificationDetailDialog({ id, onClose }: NotificationDetailDial
             <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
               <Button variant="outline" onClick={handlePrint} disabled={printing}>
                 <Printer className="h-4 w-4" />
-                {printing ? "Формируется…" : "Печать бланка"}
+                {printing ? t("notificationDetail.printing") : t("notificationDetail.print")}
               </Button>
 
               <div className="flex flex-wrap items-center gap-2">
                 {data.status === "draft" ? (
                   <Button onClick={handleSubmit} disabled={submit.isPending}>
                     <Send className="h-4 w-4" />
-                    {submit.isPending ? "Отправка…" : "Отправить в работу"}
+                    {submit.isPending ? t("notificationDetail.submitting") : t("notificationDetail.submit")}
                   </Button>
                 ) : null}
 
                 {data.status !== "closed" ? (
                   <Button variant="outline" onClick={() => setEditId(data.id)}>
                     <Pencil className="h-4 w-4" />
-                    Редактировать
+                    {t("notificationDetail.edit")}
                   </Button>
                 ) : null}
 
@@ -206,23 +208,22 @@ export function NotificationDetailDialog({ id, onClose }: NotificationDetailDial
                       title={
                         canDelete
                           ? undefined
-                          : "Удалить нельзя: у уведомления есть приобретения"
+                          : t("notificationDetail.cannotDeleteTitle")
                       }
                     >
                       <Trash2 className="h-4 w-4" />
-                      Удалить
+                      {t("notificationDetail.delete")}
                     </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader>
-                      <AlertDialogTitle>Удалить уведомление?</AlertDialogTitle>
+                      <AlertDialogTitle>{t("notificationDetail.deleteTitle")}</AlertDialogTitle>
                       <AlertDialogDescription>
-                        Уведомление {data.number} будет удалено вместе со своими позициями.
-                        Действие необратимо. Разрешено только когда нет ни одного приобретения.
+                        {t("notificationDetail.deleteDesc", { number: data.number })}
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                      <AlertDialogCancel disabled={del.isPending}>Отмена</AlertDialogCancel>
+                      <AlertDialogCancel disabled={del.isPending}>{t("common.cancel")}</AlertDialogCancel>
                       <AlertDialogAction
                         onClick={(e) => {
                           e.preventDefault();
@@ -230,7 +231,7 @@ export function NotificationDetailDialog({ id, onClose }: NotificationDetailDial
                         }}
                         disabled={del.isPending}
                       >
-                        {del.isPending ? "Удаление…" : "Удалить"}
+                        {del.isPending ? t("notificationDetail.deleting") : t("notificationDetail.delete")}
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
@@ -240,7 +241,7 @@ export function NotificationDetailDialog({ id, onClose }: NotificationDetailDial
 
             {!canDelete ? (
               <p className="text-right text-xs text-muted-foreground">
-                Удалить нельзя: у уведомления есть приобретения.
+                {t("notificationDetail.cannotDeleteNote")}
               </p>
             ) : null}
           </div>

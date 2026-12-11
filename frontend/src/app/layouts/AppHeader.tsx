@@ -1,7 +1,9 @@
 import { Search, Moon, Sun, PanelLeft } from "lucide-react";
 import { useMe } from "@/entities/session/api/use-me";
 import { LogoutButton } from "@/features/auth/logout-button/LogoutButton";
+import { LanguageSwitcher } from "@/features/session/language-switcher/LanguageSwitcher";
 import { roleLabel } from "@/shared/config/roles";
+import { useT } from "@/shared/i18n/I18nContext";
 import { Button } from "@/shared/ui/button";
 import { useTheme } from "@/app/providers/ThemeProvider";
 
@@ -19,6 +21,7 @@ function initials(fullName: string | undefined): string {
 export function AppHeader({ onToggleSidebar }: { onToggleSidebar: () => void }) {
   const { data: me } = useMe();
   const { resolved, toggle } = useTheme();
+  const { lang } = useT();
 
   return (
     <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b border-border bg-card px-4">
@@ -47,6 +50,8 @@ export function AppHeader({ onToggleSidebar }: { onToggleSidebar: () => void }) 
       </div>
 
       <div className="ml-auto flex items-center gap-2">
+        <LanguageSwitcher />
+
         <Button
           variant="outline"
           size="icon"
@@ -63,7 +68,7 @@ export function AppHeader({ onToggleSidebar }: { onToggleSidebar: () => void }) 
           <div className="hidden leading-tight sm:block">
             <div className="text-[12.5px] font-medium">{me?.full_name ?? "—"}</div>
             <div className="text-[11px] text-muted-foreground">
-              {me ? roleLabel(me.role) : ""}
+              {me ? roleLabel(me.role, lang) : ""}
             </div>
           </div>
         </div>

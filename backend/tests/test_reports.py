@@ -170,13 +170,13 @@ async def test_cashflow_report_filters_by_category_with_correct_summary(
         await CashService(s).create_income(
             author_id=c.ADMIN_ID,
             payload=MoneyIncomeCreate(
-                cash_desk_id=c.CASH_DESK_TEACHER, amount=Decimal("500000"), date=TODAY
+                amount=Decimal("500000"), date=TODAY
             ),
         )
         await CashService(s).create_income(
             author_id=c.ADMIN_ID,
             payload=MoneyIncomeCreate(
-                cash_desk_id=c.CASH_DESK_WORKER, amount=Decimal("300000"), date=TODAY
+                amount=Decimal("300000"), date=TODAY
             ),
         )
 
@@ -210,17 +210,24 @@ async def test_cashflow_report_filters_by_category_with_correct_summary(
             receipt_bytes=b"\x89PNG\r\n\x1a\n" + b"x" * 32,
         )
 
+    # Единая касса: приход 800000, расход 240000 — один баланс на всех.
+    async with SessionLocal() as s:
+        report_all = await ReportsService(s).cashflow(PageParams(page=1, size=50))
+    assert len(report_all.items) == 2
+    assert report_all.summary.category is None
+    assert report_all.summary.total_income == Decimal("800000.00")
+    assert report_all.summary.total_expense == Decimal("240000.00")
+    assert [b.balance for b in report_all.summary.desk_balances] == [Decimal("560000.00")]
+
+    # category — необязательный фильтр расходов; приход не фильтруется.
     async with SessionLocal() as s:
         report = await ReportsService(s).cashflow(
             PageParams(page=1, size=50), category=UserCategory.teacher
         )
     assert len(report.items) == 1
     assert {r.employee_category for r in report.items} == {UserCategory.teacher}
-    assert report.summary.total_income == Decimal("500000.00")
+    assert report.summary.total_income == Decimal("800000.00")
     assert report.summary.total_expense == Decimal("150000.00")
-    bals = {b.cash_desk_type.value: b.balance for b in report.summary.desk_balances}
-    assert bals["teacher"] == Decimal("350000.00")
-    assert bals["worker"] == Decimal("210000.00")
 
     async with SessionLocal() as s:
         report_w = await ReportsService(s).cashflow(

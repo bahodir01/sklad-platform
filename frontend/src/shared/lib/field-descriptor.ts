@@ -8,6 +8,8 @@
  * Дрейф между UI и контрактом становится невозможен по построению.
  */
 
+import type { TranslationKey } from "@/shared/i18n/translations";
+
 export type InputType = "text" | "number" | "select" | "date" | "checkbox" | "email" | "password";
 
 export interface ApiFlags {
@@ -26,6 +28,8 @@ export interface FieldDescriptor {
   name: string;
   /** Человекочитаемый label из контракта. */
   label: string;
+  /** Вне спека15: если задан, страницы рендерят перевод (ru|uz) вместо `label`. */
+  labelKey?: TranslationKey;
   input_type: InputType;
   required: boolean;
   /** max length/value из контракта, если задан. */

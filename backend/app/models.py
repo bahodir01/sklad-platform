@@ -12,7 +12,7 @@
 
 from app.core.audit import AuditLog
 from app.core.database import Base
-from app.modules.admin.models import IntegrationSetting
+from app.modules.admin.models import IntegrationSetting, PrintSettings
 from app.modules.auth.models import User
 from app.modules.cash.models import CashDesk, MoneyExpense, MoneyIncome
 from app.modules.catalog.models import (
@@ -38,6 +38,7 @@ from app.modules.issuance.models import (
     WriteoffItem,
 )
 from app.modules.stock.models import StockBalance, StockMovement
+from app.modules.support.models import SupportMessage
 
 __all__ = [
     "Base",
@@ -71,6 +72,9 @@ __all__ = [
     # М7. Аудит + Администрирование (2, +IntegrationSetting — спека15)
     "AuditLog",
     "IntegrationSetting",
+    "PrintSettings",
+    # Бот: IT-поддержка (форвардинг в группу, вне спека15)
+    "SupportMessage",
 ]
 
 # 6 + 6 + 2 + 5 + 3 + 2 = 24 таблицы (фича 13 добавила signature_batches,

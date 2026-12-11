@@ -88,12 +88,10 @@ async def _build_table(report: str, filters: dict):
                 date_from=_parse_date(filters.get("date_from")),
                 date_to=_parse_date(filters.get("date_to")),
             )
-        # cashflow — категория обязательна (§8.2/AP-8).
+        # cashflow — касса единая, category — необязательный фильтр расходов.
         category = filters.get("category")
-        if not category:
-            raise ValueError("Для ДДС обязателен фильтр category (teacher|worker)")
         return await svc.build_cashflow_table(
-            category=UserCategory(category),
+            category=UserCategory(category) if category else None,
             expense_category_id=filters.get("expense_category_id"),
             employee_id=filters.get("employee_id"),
             date_from=_parse_date(filters.get("date_from")),

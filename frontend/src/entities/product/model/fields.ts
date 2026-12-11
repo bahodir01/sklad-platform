@@ -18,6 +18,7 @@ export const productFields: FieldDescriptor[] = [
   {
     name: "name",
     label: "Номенклатура",
+    labelKey: "productField.name",
     input_type: "text",
     required: true,
     max: 255,
@@ -27,6 +28,7 @@ export const productFields: FieldDescriptor[] = [
   {
     name: "unit_id",
     label: "Единица измерения",
+    labelKey: "productField.unitId",
     input_type: "select",
     required: true,
     validations: "required; выбор только из активных ЕИ",
@@ -37,6 +39,7 @@ export const productFields: FieldDescriptor[] = [
   {
     name: "sku",
     label: "Артикул",
+    labelKey: "productField.sku",
     input_type: "text",
     required: false,
     max: 64,
@@ -46,6 +49,7 @@ export const productFields: FieldDescriptor[] = [
   {
     name: "status",
     label: "Статус",
+    labelKey: "productField.status",
     input_type: "select",
     required: false,
     table_view: true,

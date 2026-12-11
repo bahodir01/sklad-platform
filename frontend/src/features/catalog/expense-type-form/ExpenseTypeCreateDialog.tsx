@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from "@/shared/ui/dialog";
 import { applyApiError } from "@/shared/lib/apply-api-error";
+import { useT } from "@/shared/i18n/I18nContext";
 import { ExpenseTypeFormFields } from "./ExpenseTypeFormFields";
 import {
   expenseTypeFormSchema,
@@ -25,6 +26,7 @@ import {
 const EMPTY: ExpenseTypeFormValues = { name: "", requires_employee: false, status: "active" };
 
 export function ExpenseTypeCreateDialog() {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const mutation = useCreateExpenseType();
   const form = useForm<ExpenseTypeFormValues>({
@@ -35,7 +37,7 @@ export function ExpenseTypeCreateDialog() {
   const onSubmit = (values: ExpenseTypeFormValues) => {
     mutation.mutate(toExpenseTypeCreate(values), {
       onSuccess: () => {
-        toast.success("Тип расхода товара создан");
+        toast.success(t("expenseTypeForm.created"));
         form.reset(EMPTY);
         setOpen(false);
       },
@@ -54,19 +56,19 @@ export function ExpenseTypeCreateDialog() {
       <DialogTrigger asChild>
         <Button>
           <Plus />
-          Добавить тип
+          {t("expenseTypes.addBtn")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Новый тип расхода товара</DialogTitle>
-          <DialogDescription>Например: Выдача сотруднику, Порча, Брак.</DialogDescription>
+          <DialogTitle>{t("expenseTypeForm.createTitle")}</DialogTitle>
+          <DialogDescription>{t("expenseTypeForm.createDesc")}</DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <ExpenseTypeFormFields form={form} mode="create" />
           <DialogFooter>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? "Сохранение…" : "Создать"}
+              {mutation.isPending ? t("common.saving") : t("common.create")}
             </Button>
           </DialogFooter>
         </form>
