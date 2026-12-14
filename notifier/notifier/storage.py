@@ -31,7 +31,6 @@ DEFAULT_CATEGORIES: tuple[str, ...] = (
     "Isitish",
     "Konditsioner",
     "Internet",
-    "Kompyuter va texnika",
     "Eshik va deraza",
     "Mebel",
     "Lift",
